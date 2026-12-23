@@ -1076,6 +1076,80 @@
       flex: 1;
     }
 
+    /* Universal Gamepad Focus Ring */
+    .gp-focused {
+      outline: 2.5px solid #38bdf8 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 8px 22px rgba(14, 165, 233, 0.35) !important;
+      transform: translateY(-1px);
+    }
+
+    /* In-Game Console Quick Menu & Hold-to-Exit HUD */
+    .player-exit-hud {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 120;
+      min-width: 260px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(5, 9, 20, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.14s, transform 0.14s;
+      text-align: center;
+    }
+    .player-exit-hud.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .player-exit-bar {
+      height: 6px;
+      margin-top: 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+    }
+    .player-exit-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.05s linear;
+    }
+    .player-quick-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 115;
+      background: rgba(3, 7, 18, 0.78);
+      backdrop-filter: blur(10px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+    }
+    .player-quick-menu.open { display: grid; }
+    .player-quick-card {
+      width: 100%;
+      max-width: 380px;
+      background: #091020;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .player-quick-card .btn {
+      width: 100%;
+      justify-content: center;
+      padding: 12px 16px;
+      font-size: 14px;
+    }
+
     /* Responsive fallback for small screens */
     @media (max-width: 960px) {
       html, body { overflow: auto; }
@@ -1193,11 +1267,13 @@
     <footer class="legend-bar">
       <div class="legend-group" id="legend-left">
         <span class="legend-item"><span class="keycap">◀ ▶</span> Navegar</span>
-        <span class="legend-item"><span class="keycap">▲ ▼</span> Ações / Biblioteca</span>
-        <span class="legend-item"><span class="keycap btn-a" id="leg-a">A</span> Jogar / Selecionar</span>
+        <span class="legend-item"><span class="keycap">▲ ▼</span> Barra / Ações / Vitrine</span>
+        <span class="legend-item"><span class="keycap btn-a" id="leg-a">A</span> Confirmar</span>
         <span class="legend-item"><span class="keycap btn-x" id="leg-x">X</span> Favorito</span>
         <span class="legend-item"><span class="keycap btn-y" id="leg-y">Y</span> Pesquisar</span>
         <span class="legend-item"><span class="keycap" id="leg-lr">LB / RB</span> Categorias</span>
+        <span class="legend-item"><span class="keycap" id="leg-sel">SELECT</span> Catálogo</span>
+        <span class="legend-item"><span class="keycap" id="leg-start">START</span> Perfil</span>
       </div>
       <div class="legend-group">
         <span class="legend-item"><span class="keycap btn-b" id="leg-b">B</span> Voltar / Fechar</span>
@@ -1214,18 +1290,39 @@
         <span id="player-title" class="player-title hud-font">Jogo</span>
       </div>
       <div class="player-chord-hint">
-        <span>Sair com comando: segure</span>
-        <span class="keycap">SELECT</span> + <span class="keycap">START</span>
+        <span>Comando: segure</span>
+        <span class="keycap">SELECT</span>
+        <span>p/ sair •</span>
+        <span class="keycap">L1</span>+<span class="keycap">R1</span>+<span class="keycap">START</span>
         <span>ou</span>
-        <span class="keycap">ESC</span>
+        <span class="keycap">SELECT</span>+<span class="keycap">START</span>
+        <span>= Menu</span>
       </div>
       <div class="player-bar-right">
+        <button id="btn-quick-menu" class="btn" style="padding:6px 12px;font-size:12px;" type="button" title="Menu Rápido do Comando">🎮 Menu</button>
         <button id="btn-reload-game" class="icon-btn" style="width:32px;height:32px;" type="button" title="Reiniciar jogo">🔄</button>
         <button id="btn-fullscreen-game" class="btn" style="padding:6px 14px;font-size:12px;" type="button">⛶ Ecrã Inteiro</button>
         <a id="btn-popout-game" class="icon-btn" style="width:32px;height:32px;" href="#" target="_blank" rel="noopener" title="Abrir em nova aba">↗</a>
       </div>
     </div>
     <iframe id="player-frame" class="player-frame" allow="fullscreen; gamepad; autoplay"></iframe>
+    <div id="player-exit-hud" class="player-exit-hud">
+      <div class="hud-font" style="font-size:12px;font-weight:800;color:#e0f2fe;">A SAIR PARA A VITRINE...</div>
+      <div class="player-exit-bar"><div id="player-exit-fill" class="player-exit-fill"></div></div>
+    </div>
+    <div id="player-quick-menu" class="player-quick-menu" role="dialog" aria-modal="true" aria-label="Menu Rápido do Jogo">
+      <div class="player-quick-card">
+        <div style="text-align:center;margin-bottom:4px;">
+          <div id="qm-game-icon" style="font-size:32px;line-height:1;">🎮</div>
+          <div id="qm-game-title" class="hud-font" style="font-size:16px;font-weight:900;color:#fff;margin-top:6px;">Menu Rápido</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Usa ▲▼ + A para escolher ou B para voltar ao jogo</div>
+        </div>
+        <button id="qm-resume" class="btn btn-play" type="button">▶ Continuar Jogo</button>
+        <button id="qm-reload" class="btn" type="button">🔄 Reiniciar Jogo</button>
+        <button id="qm-fullscreen" class="btn" type="button">⛶ Alternar Ecrã Inteiro</button>
+        <button id="qm-exit" class="btn btn-danger" type="button">← Sair para a Vitrine</button>
+      </div>
+    </div>
   </div>
 
   <!-- Quick Search Modal (Joystick & Keyboard friendly) -->
@@ -1567,9 +1664,12 @@
       challenge: loadChallenge(),
       favorites: loadFavorites(),
       // Console Navigation State
-      zone: 'shelf', // 'shelf' | 'actions'
+      zone: 'shelf', // 'shelf' | 'actions' | 'topbar'
       shelfIndex: 0,
       actionIndex: 0,
+      topbarIndex: 0,
+      quickMenuOpen: false,
+      quickMenuIndex: 0,
       activeGame: null,
       deleteTarget: null,
       uploadedHtml: '',
@@ -1935,11 +2035,47 @@
       applyActionFocus();
     }
 
+    function getTopbarItems() {
+      return Array.from(document.querySelectorAll('.sys-tray > button')).filter((el) => el.offsetParent !== null && !el.disabled);
+    }
+
     function applyActionFocus() {
       const buttons = Array.from(document.querySelectorAll('#stage-actions > *'));
+      if (state.actionIndex >= buttons.length) state.actionIndex = Math.max(0, buttons.length - 1);
       buttons.forEach((el, i) => {
         el.classList.toggle('gp-focused', state.zone === 'actions' && i === state.actionIndex);
       });
+      const topBtns = getTopbarItems();
+      if (state.topbarIndex >= topBtns.length) state.topbarIndex = Math.max(0, topBtns.length - 1);
+      topBtns.forEach((el, i) => {
+        el.classList.toggle('gp-focused', state.zone === 'topbar' && i === state.topbarIndex);
+      });
+    }
+
+    function openQuickMenu() {
+      if (!state.activeGame) return;
+      state.quickMenuOpen = true;
+      state.quickMenuIndex = 0;
+      document.getElementById('qm-game-icon').textContent = state.activeGame.icon || '🎮';
+      document.getElementById('qm-game-title').textContent = state.activeGame.title || 'Menu Rápido';
+      document.getElementById('player-quick-menu').classList.add('open');
+      playUiSound('confirm');
+      focusQuickMenuItem(0);
+    }
+
+    function closeQuickMenu() {
+      if (!state.quickMenuOpen) return;
+      state.quickMenuOpen = false;
+      document.getElementById('player-quick-menu').classList.remove('open');
+      playUiSound('back');
+      setTimeout(() => { try { document.getElementById('player-frame').focus(); } catch {} }, 60);
+    }
+
+    function focusQuickMenuItem(delta = 0) {
+      const btns = Array.from(document.querySelectorAll('#player-quick-menu .player-quick-card button'));
+      if (!btns.length) return;
+      state.quickMenuIndex = (state.quickMenuIndex + delta + btns.length) % btns.length;
+      btns.forEach((b, i) => b.classList.toggle('gp-focused', i === state.quickMenuIndex));
     }
 
     function renderAll() {
@@ -2004,6 +2140,9 @@
 
     function closePlayer() {
       if (!state.activeGame) return;
+      state.quickMenuOpen = false;
+      document.getElementById('player-quick-menu').classList.remove('open');
+      document.getElementById('player-exit-hud').classList.remove('show');
       playUiSound('back');
       clearInterval(state.autoSyncTimer);
       state.autoSyncTimer = null;
@@ -2136,8 +2275,15 @@
 
     // Navigation Helpers (Shared by Gamepad & Keyboard)
     function navLeft() {
+      if (state.quickMenuOpen) { focusQuickMenuItem(-1); playUiSound('move'); return; }
       if (getOpenModal()) { focusModalItem(-1); playUiSound('move'); return; }
-      if (state.zone === 'actions') {
+      if (state.zone === 'topbar') {
+        const btns = getTopbarItems();
+        if (!btns.length) return;
+        state.topbarIndex = (state.topbarIndex - 1 + btns.length) % btns.length;
+        applyActionFocus();
+        playUiSound('move');
+      } else if (state.zone === 'actions') {
         const btns = document.querySelectorAll('#stage-actions > *');
         if (!btns.length) return;
         state.actionIndex = (state.actionIndex - 1 + btns.length) % btns.length;
@@ -2154,8 +2300,15 @@
     }
 
     function navRight() {
+      if (state.quickMenuOpen) { focusQuickMenuItem(1); playUiSound('move'); return; }
       if (getOpenModal()) { focusModalItem(1); playUiSound('move'); return; }
-      if (state.zone === 'actions') {
+      if (state.zone === 'topbar') {
+        const btns = getTopbarItems();
+        if (!btns.length) return;
+        state.topbarIndex = (state.topbarIndex + 1) % btns.length;
+        applyActionFocus();
+        playUiSound('move');
+      } else if (state.zone === 'actions') {
         const btns = document.querySelectorAll('#stage-actions > *');
         if (!btns.length) return;
         state.actionIndex = (state.actionIndex + 1) % btns.length;
@@ -2172,18 +2325,29 @@
     }
 
     function navUp() {
+      if (state.quickMenuOpen) { focusQuickMenuItem(-1); playUiSound('move'); return; }
       if (getOpenModal()) { focusModalItem(-1); playUiSound('move'); return; }
       if (state.zone === 'shelf') {
         state.zone = 'actions';
         state.actionIndex = 0;
         applyActionFocus();
         playUiSound('move');
+      } else if (state.zone === 'actions') {
+        state.zone = 'topbar';
+        state.topbarIndex = Math.min(state.topbarIndex, Math.max(0, getTopbarItems().length - 1));
+        applyActionFocus();
+        playUiSound('move');
       }
     }
 
     function navDown() {
+      if (state.quickMenuOpen) { focusQuickMenuItem(1); playUiSound('move'); return; }
       if (getOpenModal()) { focusModalItem(1); playUiSound('move'); return; }
-      if (state.zone === 'actions') {
+      if (state.zone === 'topbar') {
+        state.zone = 'actions';
+        applyActionFocus();
+        playUiSound('move');
+      } else if (state.zone === 'actions') {
         state.zone = 'shelf';
         applyActionFocus();
         playUiSound('move');
@@ -2191,11 +2355,21 @@
     }
 
     function navConfirm() {
+      if (state.quickMenuOpen) {
+        const btns = Array.from(document.querySelectorAll('#player-quick-menu .player-quick-card button'));
+        if (btns[state.quickMenuIndex]) btns[state.quickMenuIndex].click();
+        return;
+      }
       const modal = getOpenModal();
       if (modal) {
         const list = getModalFocusables(modal);
         const target = list[state.modalFocusIndex];
         if (target) target.click();
+        return;
+      }
+      if (state.zone === 'topbar') {
+        const btns = getTopbarItems();
+        if (btns[state.topbarIndex]) btns[state.topbarIndex].click();
         return;
       }
       const items = getShelfItems();
@@ -2210,15 +2384,20 @@
     }
 
     function navBack() {
+      if (state.quickMenuOpen) { closeQuickMenu(); return; }
       if (!cloud.user) return;
-      if (state.activeGame) { closePlayer(); return; }
+      if (state.activeGame) { openQuickMenu(); return; }
       if (document.getElementById('search-modal').classList.contains('open')) { closeSearchModal(); return; }
       if (document.getElementById('delete-modal').classList.contains('open')) { closeDeleteModal(); return; }
       if (document.getElementById('upload-modal').classList.contains('open')) { closeUploadModal(); return; }
       if (document.getElementById('auth-modal').classList.contains('open')) { closeAuthModal(); return; }
       if (document.getElementById('leaderboard-modal').classList.contains('open')) { closeLeaderboardModal(); return; }
       if (document.getElementById('store-modal').classList.contains('open')) { closeStoreModal(); return; }
-      if (state.zone === 'actions') {
+      if (state.zone === 'topbar') {
+        state.zone = 'actions';
+        applyActionFocus();
+        playUiSound('back');
+      } else if (state.zone === 'actions') {
         state.zone = 'shelf';
         applyActionFocus();
         playUiSound('back');
@@ -2228,11 +2407,27 @@
         renderAll();
         showToast('Pesquisa limpa');
         playUiSound('back');
+      } else if (state.activeFilter !== 'ALL') {
+        state.activeFilter = 'ALL';
+        state.shelfIndex = 0;
+        renderAll();
+        showToast('Filtro limpo — Vitrine completa');
+        playUiSound('back');
       }
     }
 
     function switchFilterTab(delta) {
-      if (getOpenModal() || state.activeGame) return;
+      if (state.activeGame) return;
+      // Inside Store Catalog modal, LB/RB cycles store genre pills!
+      if (document.getElementById('store-modal').classList.contains('open')) {
+        const pills = Array.from(document.querySelectorAll('#store-genres .store-genre-pill'));
+        if (!pills.length) return;
+        const curIdx = pills.findIndex((p) => p.classList.contains('active'));
+        const next = pills[(Math.max(0, curIdx) + delta + pills.length) % pills.length];
+        if (next) next.click();
+        return;
+      }
+      if (getOpenModal()) return;
       if (!state.filtersList.length) return;
       const curIdx = state.filtersList.findIndex((f) => f.id === state.activeFilter);
       const nextIdx = (curIdx + delta + state.filtersList.length) % state.filtersList.length;
@@ -2272,25 +2467,31 @@
         lb.textContent = 'Q'; rb.textContent = 'E';
         legA.textContent = 'ENTER'; legB.textContent = 'ESC';
         legX.textContent = 'F'; legY.textContent = '/'; legLR.textContent = 'Q / E';
+        const ls = document.getElementById('leg-sel'); const lst = document.getElementById('leg-start');
+        if (ls) ls.textContent = 'C'; if (lst) lst.textContent = 'P';
         return;
       }
 
       pill.classList.add('connected');
+      const ls = document.getElementById('leg-sel'); const lst = document.getElementById('leg-start');
       if (type === 'ps') {
         label.textContent = 'PlayStation Conectado';
         lb.textContent = 'L1'; rb.textContent = 'R1';
         legA.textContent = '✕'; legB.textContent = '○';
         legX.textContent = '□'; legY.textContent = '△'; legLR.textContent = 'L1 / R1';
+        if (ls) ls.textContent = 'SHARE'; if (lst) lst.textContent = 'OPTIONS';
       } else if (type === 'nintendo') {
         label.textContent = 'Nintendo Conectado';
         lb.textContent = 'L'; rb.textContent = 'R';
         legA.textContent = 'A'; legB.textContent = 'B';
         legX.textContent = 'Y'; legY.textContent = 'X'; legLR.textContent = 'L / R';
+        if (ls) ls.textContent = '−'; if (lst) lst.textContent = '+';
       } else {
         label.textContent = name ? `Comando: ${name.slice(0, 18)}` : 'Comando Xbox Conectado';
         lb.textContent = 'LB'; rb.textContent = 'RB';
         legA.textContent = 'A'; legB.textContent = 'B';
         legX.textContent = 'X'; legY.textContent = 'Y'; legLR.textContent = 'LB / RB';
+        if (ls) ls.textContent = 'VIEW'; if (lst) lst.textContent = 'MENU';
       }
     }
 
@@ -2322,19 +2523,46 @@
       }
     });
 
-    function pollGamepads(ts) {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      let activePad = null;
-      for (const p of pads) {
-        if (p && p.connected) { activePad = p; break; }
+    function readAllGamepads() {
+      const list = [];
+      try {
+        const p = navigator.getGamepads ? navigator.getGamepads() : [];
+        for (const g of p) if (g && g.connected) list.push(g);
+      } catch {}
+      if (!list.length && state.activeGame) {
+        try {
+          const fw = document.getElementById('player-frame')?.contentWindow;
+          const fp = fw && fw.navigator && fw.navigator.getGamepads ? fw.navigator.getGamepads() : [];
+          for (const g of fp) if (g && g.connected) list.push(g);
+        } catch {}
       }
+      return list;
+    }
 
+    function getActivePad() {
+      const pads = readAllGamepads();
+      if (!pads.length) return null;
+      // Prefer whichever pad currently has any button pressed or stick moved
+      for (const p of pads) {
+        const anyBtn = p.buttons && p.buttons.some((bt) => bt && (bt.pressed || bt.value > 0.5));
+        const anyAxis = p.axes && p.axes.some((a) => Math.abs(a || 0) > 0.45);
+        if (anyBtn || anyAxis) return p;
+      }
+      return pads[0];
+    }
+
+    let lastPollTs = 0;
+    function pollGamepadsStep(ts) {
+      if (ts - lastPollTs < 14) return;
+      lastPollTs = ts;
+
+      const activePad = getActivePad();
       if (activePad) {
         if (state.gpType === 'keyboard') {
           updateControllerHints(detectControllerType(activePad.id), activePad.id);
         }
 
-        const b = activePad.buttons;
+        const b = activePad.buttons || [];
         const pressed = (i) => Boolean(b[i] && (b[i].pressed || b[i].value > 0.5));
         const justPressed = (i) => {
           const cur = pressed(i);
@@ -2343,23 +2571,66 @@
           return cur && !prev;
         };
 
-        // When a game is playing inside iframe, only listen for Exit Chord (Select+Start held 600ms or Guide btn 16)
+        // Read Left Stick + generic D-pad axes (axes 6/7 or POV hat on axis 9)
+        const axX = (Math.abs(activePad.axes[0] || 0) > 0.5 ? activePad.axes[0] : (activePad.axes[6] || 0)) || 0;
+        const axY = (Math.abs(activePad.axes[1] || 0) > 0.5 ? activePad.axes[1] : (activePad.axes[7] || 0)) || 0;
+        const rAxY = activePad.axes[3] || 0;
+        const DEADZONE = 0.52;
+
+        // When a game is playing inside iframe:
         if (state.activeGame) {
-          if ((pressed(8) && pressed(9)) || pressed(16)) {
+          // 1) If Quick Menu is open, full gamepad navigation over Quick Menu!
+          if (state.quickMenuOpen) {
+            if (justPressed(0)) navConfirm();
+            if (justPressed(1) || justPressed(9)) closeQuickMenu();
+            if (justPressed(12)) navUp();
+            if (justPressed(13)) navDown();
+            if (ts - lastAxisTime > 180) {
+              if (axY < -DEADZONE) { navUp(); lastAxisTime = ts; }
+              else if (axY > DEADZONE) { navDown(); lastAxisTime = ts; }
+            }
+            for (let i = 0; i < b.length; i++) gpPrevButtons.set(i, pressed(i));
+            return;
+          }
+
+          // 2) Instant Quick Menu trigger: SELECT+START or L1+R1+START or Guide/PS (16)
+          const quickCombo = (pressed(8) && pressed(9)) || (pressed(4) && pressed(5) && pressed(9)) || justPressed(16);
+          if (quickCombo && !gpPrevButtons.get('__qm')) {
+            gpPrevButtons.set('__qm', true);
+            exitChordStart = 0;
+            document.getElementById('player-exit-hud').classList.remove('show');
+            openQuickMenu();
+            for (let i = 0; i < b.length; i++) gpPrevButtons.set(i, pressed(i));
+            return;
+          }
+          if (!quickCombo) gpPrevButtons.set('__qm', false);
+
+          // 3) Hold SELECT/SHARE (8) for 650ms -> visual progress bar -> Exit directly to Showcase
+          const holdExit = pressed(8) && !pressed(9);
+          const exitHud = document.getElementById('player-exit-hud');
+          const exitFill = document.getElementById('player-exit-fill');
+          if (holdExit) {
             if (!exitChordStart) exitChordStart = ts;
-            if (ts - exitChordStart > 550) {
+            const pct = Math.min(100, Math.round(((ts - exitChordStart) / 650) * 100));
+            exitHud.classList.add('show');
+            exitFill.style.width = `${pct}%`;
+            if (ts - exitChordStart >= 650) {
               exitChordStart = 0;
+              exitHud.classList.remove('show');
+              exitFill.style.width = '0%';
               closePlayer();
             }
-          } else {
+          } else if (exitChordStart) {
             exitChordStart = 0;
+            exitHud.classList.remove('show');
+            exitFill.style.width = '0%';
           }
+
           for (let i = 0; i < b.length; i++) gpPrevButtons.set(i, pressed(i));
-          requestAnimationFrame(pollGamepads);
           return;
         }
 
-        // Buttons (Standard Gamepad Mapping)
+        // Hub & Modals: Standard Gamepad Mapping
         if (justPressed(0)) navConfirm();                 // A / Cross
         if (justPressed(1)) navBack();                    // B / Circle
         if (justPressed(2)) {                             // X / Square -> Favorite
@@ -2372,26 +2643,45 @@
         if (justPressed(4)) switchFilterTab(-1);          // LB / L1
         if (justPressed(5)) switchFilterTab(1);           // RB / R1
         if (justPressed(7)) cycleSort();                  // RT / R2
+        if (justPressed(8)) {                             // SELECT -> Toggle Catalog Picker
+          if (document.getElementById('store-modal').classList.contains('open')) closeStoreModal();
+          else if (!getOpenModal()) openStoreModal();
+        }
+        if (justPressed(9)) {                             // START -> Toggle Profile Modal
+          if (document.getElementById('auth-modal').classList.contains('open')) closeAuthModal();
+          else if (!getOpenModal()) openAuthModal(false);
+        }
         if (justPressed(12)) navUp();                     // D-pad Up
         if (justPressed(13)) navDown();                   // D-pad Down
         if (justPressed(14)) navLeft();                   // D-pad Left
         if (justPressed(15)) navRight();                  // D-pad Right
 
-        // Left Analog Stick with deadzone & repeat delay
-        const axX = activePad.axes[0] || 0;
-        const axY = activePad.axes[1] || 0;
-        const DEADZONE = 0.52;
-        if (ts - lastAxisTime > 190) {
+        // Left Analog Stick / D-pad axes with deadzone & repeat delay
+        if (ts - lastAxisTime > 175) {
           if (axX < -DEADZONE) { navLeft(); lastAxisTime = ts; }
           else if (axX > DEADZONE) { navRight(); lastAxisTime = ts; }
           else if (axY < -DEADZONE) { navUp(); lastAxisTime = ts; }
           else if (axY > DEADZONE) { navDown(); lastAxisTime = ts; }
         }
-      }
 
+        // Right Analog Stick -> smooth scroll inside open modals (Store Grid, Leaderboard, Profile)
+        if (Math.abs(rAxY) > 0.35) {
+          const openModal = getOpenModal();
+          if (openModal) {
+            const scroller = openModal.querySelector('.store-grid, .prof-history, .modal');
+            if (scroller) scroller.scrollTop += rAxY * 14;
+          }
+        }
+      }
+    }
+
+    function pollGamepads(ts) {
+      pollGamepadsStep(ts);
       requestAnimationFrame(pollGamepads);
     }
     requestAnimationFrame(pollGamepads);
+    // Backup timer ensures gamepad exit/menu keeps working even if iframe steals rAF priority
+    setInterval(() => pollGamepadsStep(performance.now()), 40);
 
     // Keyboard Navigation (mirrors Gamepad 1:1)
     window.addEventListener('keydown', (e) => {
@@ -2401,6 +2691,12 @@
       if (e.key === 'Escape') {
         e.preventDefault();
         navBack();
+        return;
+      }
+      if (state.quickMenuOpen) {
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); navUp(); }
+        else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); navDown(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navConfirm(); }
         return;
       }
       if (state.activeGame) return;
@@ -2470,8 +2766,22 @@
       showToast(state.soundOn ? 'Sons da interface ligados' : 'Sons da interface desligados');
     });
 
-    // Player controls
+    // Player controls & Quick Menu bindings
     document.getElementById('btn-close-player').addEventListener('click', closePlayer);
+    document.getElementById('btn-quick-menu').addEventListener('click', openQuickMenu);
+    document.getElementById('qm-resume').addEventListener('click', closeQuickMenu);
+    document.getElementById('qm-exit').addEventListener('click', closePlayer);
+    document.getElementById('qm-reload').addEventListener('click', () => {
+      closeQuickMenu();
+      document.getElementById('btn-reload-game').click();
+    });
+    document.getElementById('qm-fullscreen').addEventListener('click', () => {
+      closeQuickMenu();
+      document.getElementById('btn-fullscreen-game').click();
+    });
+    document.getElementById('player-quick-menu').addEventListener('click', (e) => {
+      if (e.target.id === 'player-quick-menu') closeQuickMenu();
+    });
     document.getElementById('btn-reload-game').addEventListener('click', () => {
       if (!state.activeGame) return;
       const frame = document.getElementById('player-frame');
@@ -2868,6 +3178,9 @@
         card.querySelector('button').addEventListener('click', () => toggleGameInLibrary(g.id, g.title));
         grid.appendChild(card);
       }
+      if (document.getElementById('store-modal').classList.contains('open')) {
+        focusModalItem(0);
+      }
     }
 
     function openStoreModal() {
@@ -2878,6 +3191,8 @@
       renderStoreGenres();
       renderStoreGrid();
       document.getElementById('store-modal').classList.add('open');
+      state.modalFocusIndex = 1;
+      focusModalItem(0);
     }
     function closeStoreModal() {
       document.getElementById('store-modal').classList.remove('open');
@@ -3055,6 +3370,8 @@
         loadProfileStats();
       }
       document.getElementById('auth-modal').classList.add('open');
+      state.modalFocusIndex = 0;
+      setTimeout(() => focusModalItem(0), 40);
     }
     function closeAuthModal() {
       if (!cloud.user) return;
@@ -3077,6 +3394,8 @@
       const content = document.getElementById('lb-content');
       content.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;">A carregar ranking...</div>';
       document.getElementById('leaderboard-modal').classList.add('open');
+      state.modalFocusIndex = 0;
+      setTimeout(() => focusModalItem(0), 40);
 
       try {
         const filter = encodeURIComponent(`game_id="${game.id}"`);
