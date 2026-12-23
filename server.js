@@ -865,10 +865,34 @@ const server = http.createServer(async (req, res) => {
         res.end('Caminho inválido');
         return;
       }
-      if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()) {
-        return serveFile(req, res, path.join(resolved, 'index.html'), 'no-cache');
+      let target = resolved;
+      if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+        target = path.join(target, 'index.html');
       }
-      return serveFile(req, res, resolved, 'no-cache');
+      // Inject universal Hub runtime (audio auto-unlock + gamepad rumble) into game HTML files
+      if (target.toLowerCase().endsWith('.html') && fs.existsSync(target)) {
+        try {
+          let html = fs.readFileSync(target, 'utf8');
+          const tag = '<script src="/hub-runtime.js"></script>';
+          if (!html.includes('/hub-runtime.js')) {
+            if (/<head[^>]*>/i.test(html)) {
+              html = html.replace(/<head([^>]*)>/i, `<head$1>\n${tag}`);
+            } else {
+              html = `${tag}\n${html}`;
+            }
+          }
+          const buf = Buffer.from(html, 'utf8');
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': buf.length,
+            'Cache-Control': 'no-cache'
+          });
+          if (req.method === 'HEAD') res.end();
+          else res.end(buf);
+          return;
+        } catch {}
+      }
+      return serveFile(req, res, target, 'no-cache');
     }
 
     // Serve dashboard static files

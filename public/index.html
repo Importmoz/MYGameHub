@@ -729,8 +729,8 @@
       flex-direction: column;
     }
     .player-overlay.open { display: flex; }
-    .player-overlay:fullscreen .player-bar,
-    .player-overlay:-webkit-full-screen .player-bar {
+    :fullscreen .player-overlay.open .player-bar,
+    :-webkit-full-screen .player-overlay.open .player-bar {
       display: none;
     }
     .player-fs-prompt {
@@ -1229,6 +1229,8 @@
         <button id="btn-search" class="icon-btn" type="button" title="Pesquisar (Y / /)">🔍</button>
         <button id="btn-sort" class="icon-btn" type="button" title="Ordenação (RT)">⇅</button>
         <button id="btn-sound" class="icon-btn" type="button" title="Sons de navegação UI">🔊</button>
+        <button id="btn-rumble" class="icon-btn" type="button" title="Vibração do comando (batidas e explosões)">📳</button>
+        <button id="btn-hub-fs" class="icon-btn" type="button" title="Modo Consola (Ecrã Inteiro Permanente — F11)">⛶</button>
         <button id="btn-refresh" class="icon-btn" type="button" title="Atualizar catálogo">↻</button>
         <button id="btn-store-top" class="icon-btn" type="button" title="Catálogo de Jogos (Escolher para a Vitrine)">🏪</button>
         <button id="btn-add-top" class="icon-btn" type="button" title="Enviar novo jogo (.html) para o servidor">＋</button>
@@ -1330,7 +1332,7 @@
       </div>
     </div>
     <iframe id="player-frame" class="player-frame" allow="fullscreen; gamepad; autoplay"></iframe>
-    <button id="player-fs-prompt" class="player-fs-prompt" type="button">⛶ Clica ou prime qualquer tecla para Ecrã Inteiro</button>
+    <button id="player-fs-prompt" class="player-fs-prompt" type="button">🔊⛶ Clica ou prime qualquer tecla para ativar Som + Ecrã Inteiro</button>
     <div id="player-exit-hud" class="player-exit-hud">
       <div class="hud-font" style="font-size:12px;font-weight:800;color:#e0f2fe;">A SAIR PARA A VITRINE...</div>
       <div class="player-exit-bar"><div id="player-exit-fill" class="player-exit-fill"></div></div>
@@ -1345,6 +1347,7 @@
         <button id="qm-resume" class="btn btn-play" type="button">▶ Continuar Jogo</button>
         <button id="qm-reload" class="btn" type="button">🔄 Reiniciar Jogo</button>
         <button id="qm-fullscreen" class="btn" type="button">⛶ Alternar Ecrã Inteiro</button>
+        <button id="qm-rumble" class="btn" type="button">📳 Vibração: Ligada</button>
         <button id="qm-exit" class="btn btn-danger" type="button">← Sair para a Vitrine</button>
       </div>
     </div>
@@ -1699,6 +1702,9 @@
       deleteTarget: null,
       uploadedHtml: '',
       soundOn: true,
+      rumbleOn: (() => { try { return localStorage.getItem('arcade_hub_rumble') !== '0'; } catch { return true; } })(),
+      consoleFullscreen: false,
+      gameAudioSuspended: false,
       gpType: 'keyboard', // 'xbox' | 'ps' | 'nintendo' | 'keyboard'
       gpName: '',
       modalFocusIndex: 0
@@ -2134,37 +2140,107 @@
       }
     }
 
-    function requestPlayerFullscreen() {
-      const overlay = document.getElementById('player-overlay');
+    function triggerHubRumble(strong = 0.5, weak = 0.4, duration = 120) {
+      if (!state.rumbleOn) return;
+      try {
+        const pads = readAllGamepads();
+        for (const p of pads) {
+          if (p.vibrationActuator && typeof p.vibrationActuator.playEffect === 'function') {
+            p.vibrationActuator.playEffect('dual-rumble', {
+              startDelay: 0,
+              duration,
+              weakMagnitude: weak,
+              strongMagnitude: strong
+            }).catch(() => {});
+          } else if (p.hapticActuators && p.hapticActuators[0] && typeof p.hapticActuators[0].pulse === 'function') {
+            p.hapticActuators[0].pulse(Math.max(strong, weak), duration).catch(() => {});
+          }
+        }
+      } catch {}
+    }
+
+    function updateRumbleUi() {
+      const btn = document.getElementById('btn-rumble');
+      if (btn) btn.style.opacity = state.rumbleOn ? '1' : '0.45';
+      const qm = document.getElementById('qm-rumble');
+      if (qm) qm.textContent = state.rumbleOn ? '📳 Vibração: Ligada' : '📳 Vibração: Desligada';
+    }
+
+    function toggleRumble() {
+      state.rumbleOn = !state.rumbleOn;
+      try { localStorage.setItem('arcade_hub_rumble', state.rumbleOn ? '1' : '0'); } catch {}
+      updateRumbleUi();
+      if (state.rumbleOn) {
+        triggerHubRumble(0.85, 0.65, 190);
+        try { document.getElementById('player-frame')?.contentWindow?.postMessage({ type: 'HUB_TEST_RUMBLE' }, '*'); } catch {}
+        showToast('📳 Vibração do comando LIGADA');
+      } else {
+        showToast('Vibração do comando desligada');
+      }
+    }
+
+    function updateFsPrompt() {
       const promptEl = document.getElementById('player-fs-prompt');
-      if (!overlay || !state.activeGame) return;
+      if (!promptEl) return;
+      if (!state.activeGame) { promptEl.classList.remove('show'); return; }
+      const needFs = !document.fullscreenElement;
+      const needAudio = state.gameAudioSuspended;
+      if (needFs && needAudio) {
+        promptEl.textContent = '🔊⛶ Clica ou prime qualquer tecla para ativar Som + Ecrã Inteiro';
+        promptEl.classList.add('show');
+      } else if (needAudio) {
+        promptEl.textContent = '🔊 Clica ou prime qualquer tecla para ativar o Som do jogo';
+        promptEl.classList.add('show');
+      } else if (needFs) {
+        promptEl.textContent = '⛶ Clica ou prime qualquer tecla para Ecrã Inteiro (ou F11)';
+        promptEl.classList.add('show');
+      } else {
+        promptEl.classList.remove('show');
+      }
+    }
+
+    function unlockActiveGameAudio() {
+      try {
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      } catch {}
+      try {
+        document.getElementById('player-frame')?.contentWindow?.postMessage({ type: 'HUB_UNLOCK_AUDIO' }, '*');
+      } catch {}
+    }
+
+    window.addEventListener('message', (e) => {
+      if (!e || !e.data) return;
+      if (e.data.type === 'HUB_AUDIO_SUSPENDED') {
+        state.gameAudioSuspended = true;
+        updateFsPrompt();
+      } else if (e.data.type === 'HUB_AUDIO_RUNNING') {
+        state.gameAudioSuspended = false;
+        updateFsPrompt();
+      }
+    });
+
+    function requestPlayerFullscreen(permanentHub = false) {
+      const target = document.documentElement;
+      if (permanentHub) state.consoleFullscreen = true;
       if (document.fullscreenElement) {
-        if (promptEl) promptEl.classList.remove('show');
+        updateFsPrompt();
         return;
       }
-      const req = overlay.requestFullscreen || overlay.webkitRequestFullscreen;
+      const req = target.requestFullscreen || target.webkitRequestFullscreen;
       if (!req) return;
       try {
-        const p = req.call(overlay);
+        const p = req.call(target);
         if (p && typeof p.then === 'function') {
-          p.then(() => {
-            if (promptEl) promptEl.classList.remove('show');
-          }).catch(() => {
-            // Browser blocked fullscreen (e.g., triggered via Gamepad without mouse/key gesture)
-            if (promptEl && state.activeGame) promptEl.classList.add('show');
-          });
+          p.then(() => { updateFsPrompt(); }).catch(() => { updateFsPrompt(); });
         }
       } catch {
-        if (promptEl && state.activeGame) promptEl.classList.add('show');
+        updateFsPrompt();
       }
     }
 
     document.addEventListener('fullscreenchange', () => {
-      const promptEl = document.getElementById('player-fs-prompt');
-      if (!promptEl) return;
-      if (document.fullscreenElement || !state.activeGame) {
-        promptEl.classList.remove('show');
-      }
+      if (!document.fullscreenElement) state.consoleFullscreen = false;
+      updateFsPrompt();
     });
 
     // Launch Game in Fullscreen Overlay
@@ -2172,7 +2248,9 @@
       if (!cloud.user) { openAuthModal(true); showToast('Inicia sessão ou cria uma conta para jogar.'); return; }
       if (!game || game.__isAddCard) return;
       playUiSound('confirm');
+      triggerHubRumble(0.35, 0.45, 75);
       state.activeGame = game;
+      state.gameAudioSuspended = false;
       state.playStartedAt = Date.now();
       clearInterval(state.autoSyncTimer);
       state.autoSyncTimer = setInterval(() => {
@@ -2195,18 +2273,19 @@
           const fw = frame.contentWindow;
           const fd = frame.contentDocument;
           if (fw && fd) {
-            // If fullscreen was blocked on gamepad launch, auto-enter on first click/key inside game
-            const tryFsOnce = () => {
+            const tryUnlockAndFs = () => {
+              unlockActiveGameAudio();
               if (state.activeGame && !document.fullscreenElement) requestPlayerFullscreen();
             };
-            fd.addEventListener('pointerdown', tryFsOnce, { once: true, capture: true });
+            fd.addEventListener('pointerdown', tryUnlockAndFs, { capture: true });
             fd.addEventListener('keydown', (ev) => {
-              if (ev.key === 'F11') { ev.preventDefault(); requestPlayerFullscreen(); }
+              if (ev.key === 'F11') { ev.preventDefault(); requestPlayerFullscreen(true); }
               else if (ev.shiftKey && ev.key === 'Escape') { ev.preventDefault(); openQuickMenu(); }
-              else if (!document.fullscreenElement) tryFsOnce();
+              else tryUnlockAndFs();
             }, { capture: true });
           }
         } catch {}
+        unlockActiveGameAudio();
         try { frame.focus(); } catch {}
       };
       frame.src = game.entryUrl;
@@ -2230,7 +2309,8 @@
       playUiSound('back');
       clearInterval(state.autoSyncTimer);
       state.autoSyncTimer = null;
-      if (document.fullscreenElement) {
+      // Keep fullscreen active if user enabled permanent Console Fullscreen Mode!
+      if (document.fullscreenElement && !state.consoleFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
       const closedGame = state.activeGame;
@@ -2863,7 +2943,21 @@
 
     // Player controls & Quick Menu bindings
     document.getElementById('btn-close-player').addEventListener('click', closePlayer);
-    document.getElementById('player-fs-prompt').addEventListener('click', requestPlayerFullscreen);
+    document.getElementById('btn-rumble').addEventListener('click', toggleRumble);
+    document.getElementById('qm-rumble').addEventListener('click', toggleRumble);
+    document.getElementById('btn-hub-fs').addEventListener('click', () => {
+      if (document.fullscreenElement) {
+        state.consoleFullscreen = false;
+        document.exitFullscreen().catch(() => {});
+      } else {
+        requestPlayerFullscreen(true);
+      }
+    });
+    document.getElementById('player-fs-prompt').addEventListener('click', () => {
+      unlockActiveGameAudio();
+      requestPlayerFullscreen(true);
+      setTimeout(() => { try { document.getElementById('player-frame').focus(); } catch {} }, 80);
+    });
     document.getElementById('btn-quick-menu').addEventListener('click', openQuickMenu);
     document.getElementById('qm-resume').addEventListener('click', closeQuickMenu);
     document.getElementById('qm-exit').addEventListener('click', closePlayer);
@@ -2873,7 +2967,12 @@
     });
     document.getElementById('qm-fullscreen').addEventListener('click', () => {
       closeQuickMenu();
-      document.getElementById('btn-fullscreen-game').click();
+      if (document.fullscreenElement) {
+        state.consoleFullscreen = false;
+        document.exitFullscreen().catch(() => {});
+      } else {
+        requestPlayerFullscreen(true);
+      }
     });
     document.getElementById('player-quick-menu').addEventListener('click', (e) => {
       if (e.target.id === 'player-quick-menu') closeQuickMenu();
@@ -3609,6 +3708,7 @@
     updateAuthButton();
     updateControllerHints('keyboard');
     updateDurationUi();
+    updateRumbleUi();
     fetchCatalog(false);
     checkCloudStatus(true);
     if (!cloud.user) openAuthModal(true);
