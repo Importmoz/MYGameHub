@@ -1,0 +1,13 @@
+{
+  "name": "game-hub-vps",
+  "version": "1.0.0",
+  "description": "Servidor de jogos self-hosted com painel de catálogo para VPS (pré-carregado com Asas de Aço 3D)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

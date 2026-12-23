@@ -1,0 +1,3202 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Hub — Console Dashboard</title>
+  <style>
+    :root {
+      --bg: #040711;
+      --surface: rgba(12, 18, 34, 0.72);
+      --surface-strong: rgba(15, 23, 42, 0.92);
+      --glass: rgba(255, 255, 255, 0.05);
+      --glass-hover: rgba(255, 255, 255, 0.11);
+      --border: rgba(255, 255, 255, 0.10);
+      --border-focus: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.45);
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .hud-font {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.07em;
+    }
+
+    /* Ambient dynamic console backdrop (PS5 / SteamOS style) */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: #040711;
+    }
+    .backdrop-gradient {
+      position: absolute;
+      inset: -15%;
+      opacity: 0.48;
+      filter: blur(70px) saturate(1.35);
+      transition: background 0.65s var(--ease-out), opacity 0.45s ease;
+    }
+    .backdrop-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 85% 65% at 72% 24%, transparent 0%, rgba(4, 7, 17, 0.55) 62%, rgba(4, 7, 17, 0.96) 100%),
+        linear-gradient(180deg, rgba(4, 7, 17, 0.65) 0%, rgba(4, 7, 17, 0.15) 38%, rgba(4, 7, 17, 0.88) 78%, rgba(4, 7, 17, 0.98) 100%);
+    }
+    .backdrop-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at 60% 35%, black 10%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle at 60% 35%, black 10%, transparent 72%);
+    }
+
+    /* Single-page Console Shell */
+    .console-shell {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      width: 100vw;
+      max-width: 100vw;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr auto auto;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px 32px 14px;
+      gap: 14px;
+      margin: 0 auto;
+    }
+
+    /* Top Console Status Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 52px;
+      min-width: 0;
+      width: 100%;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .brand-name {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      line-height: 1.1;
+    }
+    .brand-status {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    /* Center Platform/Filter Tabs (LB / RB controlled) */
+    .nav-tabs-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 640px;
+      overflow: hidden;
+    }
+    .bumper-hint {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow-x: auto;
+      scrollbar-width: none;
+      scroll-behavior: smooth;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s var(--ease-out);
+    }
+    .tab-pill:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .tab-pill.active {
+      background: #f8fafc;
+      color: #020617;
+      box-shadow: 0 4px 16px rgba(248, 250, 252, 0.25);
+    }
+
+    /* Right System Tray (Gamepad, Search, Sound, Clock) */
+    .sys-tray {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .gp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+    .gp-pill.connected {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.35);
+      color: #a7f3d0;
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.18);
+    }
+    .gp-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .gp-pill.connected .gp-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(1.2); }
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(12px);
+      color: #e2e8f0;
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.16s var(--ease-out);
+    }
+    .icon-btn:hover, .icon-btn.gp-focused {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--accent);
+      color: #fff;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      outline: none;
+    }
+    .clock {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      padding-left: 6px;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* Main Stage: Focused Game Showcase (PS5 / Xbox style) */
+    .stage {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 28px;
+      align-items: center;
+      min-height: 0;
+      padding: 6px 4px;
+    }
+    .stage-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .stage-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .platform-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      backdrop-filter: blur(10px);
+    }
+    .platform-badge.accent {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #bae6fd;
+    }
+    .platform-badge.fav {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .stage-title {
+      font-size: clamp(30px, 4.2vw, 56px);
+      font-weight: 900;
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      text-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+    }
+    .stage-subtitle {
+      font-size: 14px;
+      font-weight: 600;
+      color: #7dd3fc;
+    }
+    .stage-desc {
+      font-size: 14px;
+      line-height: 1.55;
+      color: rgba(226, 232, 240, 0.88);
+      max-width: 640px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .stage-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .tag-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+    }
+
+    .stage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    /* Modern Console Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 0.16s var(--ease-out), background 0.16s, border-color 0.16s, box-shadow 0.16s;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+      transform: translateY(-1px);
+    }
+    .btn-play {
+      padding: 13px 28px;
+      font-size: 14px;
+      background: #f8fafc;
+      color: #020617;
+      border-color: #ffffff;
+      box-shadow: 0 10px 30px rgba(248, 250, 252, 0.22);
+    }
+    .btn-play:hover {
+      background: #ffffff;
+      box-shadow: 0 12px 36px rgba(255, 255, 255, 0.35);
+      transform: scale(1.03);
+    }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(251, 113, 133, 0.38);
+      color: #fda4af;
+    }
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.28);
+      border-color: rgba(251, 113, 133, 0.7);
+    }
+    .btn.gp-focused, button.gp-focused, a.gp-focused, input.gp-focused, select.gp-focused, textarea.gp-focused {
+      outline: none;
+      border-color: #ffffff !important;
+      box-shadow: 0 0 0 3px var(--accent), 0 10px 28px var(--accent-glow) !important;
+      transform: scale(1.04);
+    }
+
+    /* Right Visual Artwork Card */
+    .stage-art {
+      position: relative;
+      height: 100%;
+      max-height: 310px;
+      border-radius: 26px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 22px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+      transition: background 0.5s var(--ease-out), border-color 0.35s ease;
+    }
+    .stage-art::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 75% 20%, rgba(255, 255, 255, 0.24), transparent 52%),
+        linear-gradient(180deg, rgba(2, 6, 23, 0.08) 0%, rgba(2, 6, 23, 0.72) 100%);
+      pointer-events: none;
+    }
+    .stage-art-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stage-art-emblem {
+      position: relative;
+      z-index: 2;
+      font-size: 86px;
+      line-height: 1;
+      text-align: center;
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
+      animation: floatArt 4s ease-in-out infinite;
+    }
+    @keyframes floatArt {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .stage-art-stats {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(72px, 0.7fr) minmax(84px, 0.85fr) minmax(0, 1.8fr);
+      gap: 8px;
+    }
+    .stat-tile {
+      min-width: 0;
+      background: rgba(4, 7, 17, 0.62);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .stat-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .stat-value {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Bottom Game Shelf (Horizontal Console Dock) */
+    .shelf-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+    .shelf-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .shelf-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .shelf-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .search-active-chip {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .search-active-chip.show { display: inline-flex; }
+
+    .shelf-track {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 12px 6px 14px;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+    }
+    .shelf-track::-webkit-scrollbar { display: none; }
+
+    /* Game Tile Card (PS5 / Switch / SteamOS style) */
+    .game-tile {
+      position: relative;
+      flex: 0 0 218px;
+      height: 138px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 14px;
+      transition:
+        transform 0.22s var(--ease-out),
+        border-color 0.18s ease,
+        box-shadow 0.22s ease,
+        flex-basis 0.22s var(--ease-out);
+      background: rgba(15, 23, 42, 0.85);
+    }
+    .game-tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.05) 0%, rgba(2, 6, 23, 0.82) 100%);
+      pointer-events: none;
+    }
+    .game-tile:hover {
+      transform: translateY(-4px) scale(1.02);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+    .game-tile.focused {
+      flex-basis: 248px;
+      transform: translateY(-7px) scale(1.04);
+      border-color: #ffffff;
+      box-shadow:
+        0 0 0 3px var(--accent),
+        0 18px 40px rgba(0, 0, 0, 0.65),
+        0 0 34px var(--accent-glow);
+      z-index: 4;
+    }
+    .tile-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .tile-badge {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      text-transform: uppercase;
+    }
+    .tile-fav {
+      font-size: 14px;
+      color: var(--amber);
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+    }
+    .tile-emoji {
+      position: absolute;
+      right: 12px;
+      top: 18px;
+      font-size: 46px;
+      z-index: 1;
+      opacity: 0.9;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+      transition: transform 0.25s var(--ease-out);
+    }
+    .game-tile.focused .tile-emoji {
+      transform: scale(1.12) rotate(-4deg);
+    }
+    .tile-bottom {
+      position: relative;
+      z-index: 2;
+    }
+    .tile-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-sub {
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    /* Add Game Tile */
+    .game-tile.add-tile {
+      background: rgba(15, 23, 42, 0.55);
+      border: 2px dashed rgba(56, 189, 248, 0.42);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+    }
+    .game-tile.add-tile::after { display: none; }
+    .add-plus {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      color: #7dd3fc;
+    }
+
+    /* Bottom Console Button Legend Bar */
+    .legend-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: rgba(10, 15, 29, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+    }
+    .keycap.btn-a { background: rgba(34, 197, 94, 0.24); border-color: rgba(74, 222, 128, 0.65); color: #bbf7d0; }
+    .keycap.btn-b { background: rgba(244, 63, 94, 0.24); border-color: rgba(251, 113, 133, 0.65); color: #fecdd3; }
+    .keycap.btn-x { background: rgba(56, 189, 248, 0.24); border-color: rgba(125, 211, 252, 0.65); color: #bae6fd; }
+    .keycap.btn-y { background: rgba(251, 191, 36, 0.24); border-color: rgba(252, 211, 77, 0.65); color: #fef08a; }
+
+    /* Fullscreen Game Player Overlay */
+    .player-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: #000;
+      display: none;
+      flex-direction: column;
+    }
+    .player-overlay.open { display: flex; }
+    .player-bar {
+      height: 46px;
+      background: rgba(4, 7, 17, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .player-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .player-title {
+      font-weight: 800;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .player-chord-hint {
+      font-size: 11px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .player-bar-right { display: flex; align-items: center; gap: 8px; }
+    .player-frame {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: #020617;
+    }
+
+    /* Modals (Upload, Search, Delete Confirm) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #091020;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 22px 24px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+    }
+    .modal.modal-sm { max-width: 440px; }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .modal h2 { font-size: 17px; font-weight: 800; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field label { font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.04em; }
+    .field input, .field textarea, .field select {
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+    .dropzone {
+      border: 1.5px dashed rgba(56, 189, 248, 0.48);
+      background: rgba(14, 165, 233, 0.07);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: background 0.15s;
+    }
+    .dropzone:hover, .dropzone.drag { background: rgba(14, 165, 233, 0.16); }
+    .form-msg { font-size: 12px; margin-bottom: 10px; min-height: 18px; }
+    .form-msg.err { color: var(--rose); }
+    .form-msg.ok { color: var(--emerald); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 76px;
+      right: 32px;
+      z-index: 95;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Auth & Leaderboard styles */
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .auth-tab {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .lb-table th, .lb-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: left;
+    }
+    .lb-table th {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+    .lb-table tr.me {
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .prof-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .prof-stat {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .prof-stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .prof-stat-val { font-size: 17px; font-weight: 900; color: #fff; margin-top: 2px; }
+    .avatar-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .avatar-opt {
+      width: 31px;
+      height: 31px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      font-size: 16px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.14s;
+    }
+    .avatar-opt:hover { border-color: #38bdf8; transform: scale(1.08); }
+    .avatar-opt.active {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.22);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+    }
+    .prof-history {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      max-height: 135px;
+      overflow-y: auto;
+    }
+    .prof-hist-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .prof-hist-row:last-child { border-bottom: 0; }
+
+    /* Custom sleek dark-console scrollbars (zero default Windows white scrollbars!) */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.42) rgba(15, 23, 42, 0.35);
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(8, 13, 27, 0.55);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.55), rgba(99, 102, 241, 0.55));
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.25);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.85), rgba(99, 102, 241, 0.85));
+    }
+
+    /* Catalog Picker Modal Grid (PS5 / SteamOS Store Style) */
+    .store-modal-box {
+      max-width: 960px;
+      background: linear-gradient(160deg, rgba(11, 18, 36, 0.96) 0%, rgba(6, 10, 22, 0.98) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.78), 0 0 40px rgba(14, 165, 233, 0.12);
+    }
+    .store-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .store-search-input {
+      flex: 1 1 220px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.16s, box-shadow 0.16s;
+    }
+    .store-search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+    .store-genres {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .store-genre-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s var(--ease-out);
+    }
+    .store-genre-pill:hover { color: #fff; border-color: rgba(56, 189, 248, 0.45); }
+    .store-genre-pill.active {
+      background: #f8fafc;
+      color: #020617;
+      border-color: #fff;
+      box-shadow: 0 4px 14px rgba(248, 250, 252, 0.22);
+    }
+    .store-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 14px;
+      max-height: 54vh;
+      overflow-y: auto;
+      padding: 4px 10px 12px 2px;
+      overscroll-behavior: contain;
+    }
+    .store-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.18s var(--ease-out), border-color 0.18s, box-shadow 0.18s;
+    }
+    .store-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.48);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+    }
+    .store-card.added {
+      border-color: rgba(52, 211, 153, 0.58);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.16);
+    }
+    .store-cover {
+      height: 86px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .store-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.05) 0%, rgba(2, 6, 23, 0.65) 100%);
+      pointer-events: none;
+    }
+    .store-cover > * { position: relative; z-index: 2; }
+    .store-body {
+      padding: 12px 13px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+    }
+
+    /* Responsive fallback for small screens */
+    @media (max-width: 960px) {
+      html, body { overflow: auto; }
+      .console-shell { height: auto; min-height: 100vh; padding: 14px 16px; }
+      .stage { grid-template-columns: 1fr; gap: 16px; }
+      .stage-art { max-height: 220px; }
+      .topbar { flex-wrap: wrap; }
+      .nav-tabs-wrap { order: 3; width: 100%; max-width: none; }
+      .legend-bar { flex-wrap: wrap; }
+      .player-chord-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Dynamic Ambient Console Backdrop -->
+  <div class="backdrop">
+    <div id="backdrop-gradient" class="backdrop-gradient"></div>
+    <div class="backdrop-grid"></div>
+    <div class="backdrop-vignette"></div>
+  </div>
+
+  <!-- Single-Page Console Shell -->
+  <div class="console-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">🎮</div>
+        <div>
+          <div class="brand-name hud-font">ARCADE HUB</div>
+          <div class="brand-status">
+            <span class="live-dot"></span>
+            <span id="server-summary">A ligar ao servidor...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Platform / Genre Tabs (LB / RB) -->
+      <nav class="nav-tabs-wrap" aria-label="Categorias">
+        <span class="bumper-hint hud-font" id="hint-lb">LB</span>
+        <div id="filter-tabs" class="nav-tabs"></div>
+        <span class="bumper-hint hud-font" id="hint-rb">RB</span>
+      </nav>
+
+      <!-- System Tray -->
+      <div class="sys-tray">
+        <div id="gp-status" class="gp-pill" title="Ligue um comando Xbox, PlayStation ou USB/Bluetooth">
+          <span class="gp-dot"></span>
+          <span id="gp-label">Teclado / Rato</span>
+        </div>
+        <button id="btn-duration" class="gp-pill" type="button" style="cursor:pointer;color:#fde68a;border-color:rgba(251,191,36,0.45);" title="Duração das missões: Curta (1,5–3m) / Normal (4–6m) / Longa (7–10m)">⏱️ Duração: Normal</button>
+        <button id="btn-challenge" class="gp-pill" type="button" style="cursor:pointer;color:#fda4af;border-color:rgba(244,63,94,0.5);" title="Nível de desafio global: Padrão / Veterano (+35%) / Pesadelo (+75%)">🔥 Desafio: Veterano</button>
+        <button id="btn-auth" class="gp-pill" type="button" style="cursor:pointer;color:#bae6fd;border-color:rgba(56,189,248,0.45);" title="Conta de Jogador & Cloud Save (PocketBase)">👤 Entrar</button>
+        <button id="btn-search" class="icon-btn" type="button" title="Pesquisar (Y / /)">🔍</button>
+        <button id="btn-sort" class="icon-btn" type="button" title="Ordenação (RT)">⇅</button>
+        <button id="btn-sound" class="icon-btn" type="button" title="Sons de navegação UI">🔊</button>
+        <button id="btn-refresh" class="icon-btn" type="button" title="Atualizar catálogo">↻</button>
+        <button id="btn-store-top" class="icon-btn" type="button" title="Catálogo de Jogos (Escolher para a Vitrine)">🏪</button>
+        <button id="btn-add-top" class="icon-btn" type="button" title="Enviar novo jogo (.html) para o servidor">＋</button>
+        <div id="clock" class="clock hud-font">--:--</div>
+      </div>
+    </header>
+
+    <!-- Center Showcase Stage (Updates live with focused game) -->
+    <main class="stage" aria-live="polite">
+      <section class="stage-info">
+        <div id="stage-badges" class="stage-badges"></div>
+        <h1 id="stage-title" class="stage-title">A carregar catálogo...</h1>
+        <div id="stage-subtitle" class="stage-subtitle"></div>
+        <p id="stage-desc" class="stage-desc"></p>
+        <div id="stage-tags" class="stage-tags"></div>
+        <div id="stage-actions" class="stage-actions"></div>
+      </section>
+
+      <aside id="stage-art" class="stage-art">
+        <div class="stage-art-top">
+          <span id="art-genre" class="platform-badge hud-font">ARCADE</span>
+          <span id="art-updated" class="platform-badge hud-font">ONLINE</span>
+        </div>
+        <div id="art-emblem" class="stage-art-emblem">🎮</div>
+        <div class="stage-art-stats">
+          <div class="stat-tile">
+            <div class="stat-label">Partidas</div>
+            <div id="art-plays" class="stat-value hud-font">0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Tamanho</div>
+            <div id="art-size" class="stat-value hud-font">—</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Controlos</div>
+            <div id="art-controls" class="stat-value">Joystick / Teclado</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Horizontal Game Carousel / Shelf -->
+    <section class="shelf-section" aria-label="Biblioteca de Jogos">
+      <div class="shelf-header">
+        <div class="shelf-title hud-font">
+          <span>BIBLIOTECA</span>
+          <span id="shelf-count" style="color:#7dd3fc;">0 JOGOS</span>
+          <span id="search-active-chip" class="search-active-chip">
+            <span id="search-active-text"></span>
+          </span>
+        </div>
+        <div class="shelf-meta hud-font">
+          <span id="sort-label">ORDEM: DESTAQUE</span>
+        </div>
+      </div>
+      <div id="shelf-track" class="shelf-track"></div>
+    </section>
+
+    <!-- Console Action Legend Bar -->
+    <footer class="legend-bar">
+      <div class="legend-group" id="legend-left">
+        <span class="legend-item"><span class="keycap">◀ ▶</span> Navegar</span>
+        <span class="legend-item"><span class="keycap">▲ ▼</span> Ações / Biblioteca</span>
+        <span class="legend-item"><span class="keycap btn-a" id="leg-a">A</span> Jogar / Selecionar</span>
+        <span class="legend-item"><span class="keycap btn-x" id="leg-x">X</span> Favorito</span>
+        <span class="legend-item"><span class="keycap btn-y" id="leg-y">Y</span> Pesquisar</span>
+        <span class="legend-item"><span class="keycap" id="leg-lr">LB / RB</span> Categorias</span>
+      </div>
+      <div class="legend-group">
+        <span class="legend-item"><span class="keycap btn-b" id="leg-b">B</span> Voltar / Fechar</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Fullscreen Game Player Overlay -->
+  <div id="player-overlay" class="player-overlay" role="dialog" aria-modal="true" aria-label="Jogo em execução">
+    <div class="player-bar">
+      <div class="player-bar-left">
+        <button id="btn-close-player" class="btn" style="padding:6px 14px;font-size:12px;" type="button">← Catálogo</button>
+        <span id="player-icon" style="font-size:18px;">🎮</span>
+        <span id="player-title" class="player-title hud-font">Jogo</span>
+      </div>
+      <div class="player-chord-hint">
+        <span>Sair com comando: segure</span>
+        <span class="keycap">SELECT</span> + <span class="keycap">START</span>
+        <span>ou</span>
+        <span class="keycap">ESC</span>
+      </div>
+      <div class="player-bar-right">
+        <button id="btn-reload-game" class="icon-btn" style="width:32px;height:32px;" type="button" title="Reiniciar jogo">🔄</button>
+        <button id="btn-fullscreen-game" class="btn" style="padding:6px 14px;font-size:12px;" type="button">⛶ Ecrã Inteiro</button>
+        <a id="btn-popout-game" class="icon-btn" style="width:32px;height:32px;" href="#" target="_blank" rel="noopener" title="Abrir em nova aba">↗</a>
+      </div>
+    </div>
+    <iframe id="player-frame" class="player-frame" allow="fullscreen; gamepad; autoplay"></iframe>
+  </div>
+
+  <!-- Quick Search Modal (Joystick & Keyboard friendly) -->
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="search-modal-title">🔍 Pesquisar Jogos</h2>
+        <button id="btn-close-search" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="field">
+        <label for="search-input">Título, género ou tag</label>
+        <input id="search-input" type="search" placeholder="Ex: 3D, combate, arcade..." autocomplete="off" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+        <button id="btn-clear-search" class="btn" type="button">Limpar</button>
+        <button id="btn-apply-search" class="btn btn-play" style="padding:9px 20px;" type="button">Ver Resultados</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="delete-modal-title">🗑 Remover Jogo</h2>
+        <button id="btn-close-delete" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <p id="delete-desc" style="font-size:13px;color:#cbd5e1;margin-bottom:14px;"></p>
+      <div id="delete-pin-field" class="field" style="display:none;">
+        <label for="delete-pin">🔒 PIN de Administrador</label>
+        <input id="delete-pin" type="password" placeholder="Introduza o ADMIN_PIN" />
+      </div>
+      <div id="delete-msg" class="form-msg"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button id="btn-cancel-delete" class="btn" type="button">Cancelar</button>
+        <button id="btn-confirm-delete" class="btn btn-danger" type="button">Confirmar Remoção</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload / Add Game Modal -->
+  <div id="upload-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="upload-modal-title">＋ Adicionar Novo Jogo</h2>
+        <button id="btn-close-upload" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="upload-form">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button">
+          <div style="font-size:26px;margin-bottom:4px;">📄</div>
+          <div id="dropzone-label" style="font-weight:700;font-size:13px;">Clique ou arraste um ficheiro <code>.html</code> do jogo</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:3px;">Máximo 15 MB • Jogos HTML5 / WebGL</div>
+          <input id="file-input" type="file" accept=".html,.htm,text/html" style="display:none;" />
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="up-title">Título do Jogo *</label>
+            <input id="up-title" type="text" required placeholder="Ex: Corrida Espacial 3D" />
+          </div>
+          <div class="field">
+            <label for="up-genre">Género</label>
+            <input id="up-genre" type="text" value="Arcade" placeholder="Ex: Ação 3D, Puzzle" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="up-icon">Ícone (Emoji)</label>
+            <input id="up-icon" type="text" value="🕹️" maxlength="6" />
+          </div>
+          <div class="field">
+            <label for="up-controls">Controlos</label>
+            <input id="up-controls" type="text" value="Joystick / Teclado" placeholder="Ex: Gamepad / WASD" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="up-desc">Descrição</label>
+          <textarea id="up-desc" rows="2" placeholder="Breve descrição do jogo..."></textarea>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="up-tags">Tags (vírgula)</label>
+            <input id="up-tags" type="text" value="HTML5, Gamepad" placeholder="3D, Solo, Ação" />
+          </div>
+          <div class="field">
+            <label for="up-gradient">Tema Visual</label>
+            <select id="up-gradient">
+              <option value="linear-gradient(135deg, #082f49 0%, #0369a1 45%, #1d4ed8 100%)">Azul Espacial</option>
+              <option value="linear-gradient(135deg, #1e1b4b 0%, #7c3aed 55%, #ec4899 100%)">Néons Cyber</option>
+              <option value="linear-gradient(135deg, #052e16 0%, #059669 55%, #22d3ee 100%)">Esmeralda Tático</option>
+              <option value="linear-gradient(135deg, #431407 0%, #dc2626 55%, #f59e0b 100%)">Vulcão &amp; Fogo</option>
+              <option value="linear-gradient(135deg, #111827 0%, #374151 55%, #f59e0b 100%)">Ouro &amp; Ônix</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="pin-field" class="field" style="display:none;">
+          <label for="up-pin">🔒 PIN de Administrador</label>
+          <input id="up-pin" type="password" placeholder="Introduza o ADMIN_PIN da VPS" />
+        </div>
+
+        <div id="upload-msg" class="form-msg"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button id="btn-cancel-upload" class="btn" type="button">Cancelar</button>
+          <button id="btn-submit-upload" class="btn btn-play" style="padding:10px 22px;" type="submit">Guardar no Servidor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Account / PocketBase Cloud Sync Modal -->
+  <div id="auth-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="auth-modal-title">☁️ Conta &amp; Cloud Save</h2>
+        <button id="btn-close-auth" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div id="pb-status-banner" style="font-size:11px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.25);margin-bottom:14px;color:#cbd5e1;">
+        A verificar ligação ao PocketBase...
+      </div>
+
+      <!-- Guest: Login / Register -->
+      <div id="auth-guest-view">
+        <div class="auth-tabs">
+          <button id="tab-login" class="auth-tab active" type="button">Entrar</button>
+          <button id="tab-register" class="auth-tab" type="button">Criar Conta</button>
+        </div>
+        <form id="auth-form">
+          <div id="auth-name-wrap" class="field" style="display:none;">
+            <label for="auth-name">Nome de Jogador</label>
+            <input id="auth-name" type="text" placeholder="Ex: Comandante Falcão" />
+          </div>
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <input id="auth-email" type="email" required placeholder="jogador@exemplo.com" />
+          </div>
+          <div class="field">
+            <label for="auth-pass">Palavra-passe (mín. 8 caracteres)</label>
+            <input id="auth-pass" type="password" required minlength="8" placeholder="••••••••" />
+          </div>
+          <div id="auth-msg" class="form-msg"></div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button id="btn-cancel-auth" class="btn" type="button">Cancelar</button>
+            <button id="btn-submit-auth" class="btn btn-play" style="padding:9px 22px;" type="submit">Entrar</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Logged-in Rich Player Profile -->
+      <div id="auth-profile-view" style="display:none;">
+        <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(15,23,42,0.88);border:1px solid rgba(52,211,153,0.38);margin-bottom:12px;">
+          <div id="prof-avatar-big" style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#10b981);display:grid;place-items:center;font-size:24px;flex-shrink:0;">🎮</div>
+          <div style="min-width:0;flex:1;">
+            <div id="prof-name" style="font-weight:800;font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Jogador</div>
+            <div id="prof-email" style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">email@exemplo.com</div>
+          </div>
+        </div>
+
+        <div class="prof-stats-grid">
+          <div class="prof-stat">
+            <div class="prof-stat-lbl">Vitrine Pessoal</div>
+            <div id="prof-stat-lib" class="prof-stat-val hud-font" style="color:#38bdf8;">0 jogos</div>
+          </div>
+          <div class="prof-stat">
+            <div class="prof-stat-lbl">Tempo Jogado</div>
+            <div id="prof-stat-time" class="prof-stat-val hud-font" style="color:#34d399;">0m</div>
+          </div>
+          <div class="prof-stat">
+            <div class="prof-stat-lbl">Partidas Cloud</div>
+            <div id="prof-stat-sessions" class="prof-stat-val hud-font">0</div>
+          </div>
+          <div class="prof-stat">
+            <div class="prof-stat-lbl">Recorde Global</div>
+            <div id="prof-stat-score" class="prof-stat-val hud-font" style="color:#fbbf24;">0</div>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label for="prof-edit-name">Editar Nome &amp; Avatar</label>
+          <div style="display:flex;gap:8px;">
+            <input id="prof-edit-name" type="text" style="flex:1;" placeholder="Teu nome de jogador" />
+            <button id="btn-save-profile" class="btn" style="padding:8px 14px;font-size:12px;" type="button">Guardar</button>
+          </div>
+          <div id="prof-avatar-picker" class="avatar-picker"></div>
+        </div>
+
+        <div style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;">Histórico Recente</div>
+        <div id="prof-history" class="prof-history">
+          <div style="font-size:12px;color:#64748b;">Sem sessões registadas ainda.</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:10px;">
+          <button id="btn-logout" class="btn btn-danger" type="button">Sair</button>
+          <button id="btn-sync-now" class="btn btn-play" style="padding:9px 18px;" type="button">☁️ Sincronizar Agora</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Leaderboard Modal -->
+  <div id="leaderboard-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="lb-modal-title">🏆 Ranking Global</h2>
+        <button id="btn-close-lb" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div id="lb-content" style="min-height:120px;"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+        <button id="btn-ok-lb" class="btn" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Catalog Picker Modal (Choose which games to add to your personal showcase) -->
+  <div id="store-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="store-modal-title">
+    <div class="modal store-modal-box">
+      <div class="modal-header" style="margin-bottom:12px;">
+        <div>
+          <h2 id="store-modal-title" class="hud-font" style="letter-spacing:0.06em;">🏪 CATÁLOGO DE JOGOS</h2>
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Escolhe os jogos que queres adicionar à tua Vitrine pessoal</div>
+        </div>
+        <button id="btn-close-store" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="store-toolbar">
+        <input id="store-search" class="store-search-input" type="search" placeholder="🔍 Procurar por nome, género ou tag..." autocomplete="off" />
+      </div>
+      <div id="store-genres" class="store-genres"></div>
+      <div id="store-grid" class="store-grid"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);gap:10px;">
+        <span id="store-summary" class="hud-font" style="font-size:11px;color:#7dd3fc;">0 jogos na tua vitrine</span>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-store-upload" class="btn" type="button">＋ Enviar .HTML</button>
+          <button id="btn-done-store" class="btn btn-play" style="padding:9px 22px;" type="button">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    'use strict';
+
+    const SORT_MODES = [
+      { id: 'featured', label: 'DESTAQUE' },
+      { id: 'plays', label: 'MAIS JOGADOS' },
+      { id: 'recent', label: 'MAIS RECENTES' },
+      { id: 'az', label: 'A–Z' }
+    ];
+
+    const DURATION_MODES = [
+      { id: 'short',  label: 'Curta',  desc: 'Missões de 1,5 a 3 minutos' },
+      { id: 'normal', label: 'Normal', desc: 'Missões de 4 a 6 minutos' },
+      { id: 'long',   label: 'Longa',  desc: 'Missões de 7 a 10 minutos' }
+    ];
+
+    const CHALLENGE_MODES = [
+      { id: 'normal',    label: 'Padrão',   desc: 'Dificuldade base (1.0×)' },
+      { id: 'veteran',   label: 'Veterano', desc: 'Inimigos +35% mais fortes e rápidos' },
+      { id: 'nightmare', label: 'Pesadelo', desc: 'Inimigos +75% mais letais (Extremo!)' }
+    ];
+
+    function loadDuration() {
+      try {
+        const v = localStorage.getItem('arcade_hub_duration');
+        return DURATION_MODES.some((d) => d.id === v) ? v : 'short';
+      } catch { return 'short'; }
+    }
+
+    function loadChallenge() {
+      try {
+        const v = localStorage.getItem('arcade_hub_challenge');
+        return CHALLENGE_MODES.some((c) => c.id === v) ? v : 'veteran';
+      } catch { return 'veteran'; }
+    }
+
+    function updateDurationUi() {
+      const cur = DURATION_MODES.find((d) => d.id === state.duration) || DURATION_MODES[0];
+      const btn = document.getElementById('btn-duration');
+      if (btn) btn.textContent = `⏱️ ${cur.label}`;
+      const ch = CHALLENGE_MODES.find((c) => c.id === state.challenge) || CHALLENGE_MODES[1];
+      const cbtn = document.getElementById('btn-challenge');
+      if (cbtn) cbtn.textContent = `🔥 ${ch.label}`;
+    }
+
+    function cycleDuration() {
+      const idx = DURATION_MODES.findIndex((d) => d.id === state.duration);
+      const next = DURATION_MODES[(idx + 1) % DURATION_MODES.length];
+      state.duration = next.id;
+      try { localStorage.setItem('arcade_hub_duration', next.id); } catch {}
+      updateDurationUi();
+      playUiSound('tab');
+      showToast(`⏱️ Duração: ${next.label} — ${next.desc}`);
+      syncHubSettingsToCloud();
+    }
+
+    function cycleChallenge() {
+      const idx = CHALLENGE_MODES.findIndex((c) => c.id === state.challenge);
+      const next = CHALLENGE_MODES[(idx + 1) % CHALLENGE_MODES.length];
+      state.challenge = next.id;
+      try { localStorage.setItem('arcade_hub_challenge', next.id); } catch {}
+      updateDurationUi();
+      playUiSound('tab');
+      showToast(`🔥 Desafio Global: ${next.label} — ${next.desc}`);
+      syncHubSettingsToCloud();
+    }
+
+    function loadMyLibrary() {
+      try {
+        const raw = localStorage.getItem('arcade_hub_my_library');
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveMyLibrary() {
+      try {
+        localStorage.setItem('arcade_hub_my_library', JSON.stringify(Array.from(state.myLibrary)));
+      } catch {}
+    }
+
+    const state = {
+      games: [],
+      myLibrary: loadMyLibrary(),
+      totalPlays: 0,
+      adminPinRequired: false,
+      activeFilter: 'ALL',
+      filtersList: [],
+      search: '',
+      sortIndex: 0,
+      duration: loadDuration(),
+      challenge: loadChallenge(),
+      favorites: loadFavorites(),
+      // Console Navigation State
+      zone: 'shelf', // 'shelf' | 'actions'
+      shelfIndex: 0,
+      actionIndex: 0,
+      activeGame: null,
+      deleteTarget: null,
+      uploadedHtml: '',
+      soundOn: true,
+      gpType: 'keyboard', // 'xbox' | 'ps' | 'nintendo' | 'keyboard'
+      gpName: '',
+      modalFocusIndex: 0
+    };
+
+    // Subtle Web Audio console UI feedback
+    let audioCtx = null;
+    function playUiSound(type = 'move') {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'move') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.045);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        } else if (type === 'confirm') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(540, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'back') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(260, now + 0.07);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.085);
+        } else if (type === 'tab') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(360, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.05);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+      } catch {}
+    }
+
+    function loadFavorites() {
+      try {
+        const raw = localStorage.getItem('arcade_hub_favorites');
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveFavorites() {
+      try {
+        localStorage.setItem('arcade_hub_favorites', JSON.stringify(Array.from(state.favorites)));
+      } catch {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function safeGradient(val) {
+      const str = String(val || '').trim();
+      if (/^linear-gradient\([0-9a-zA-Z#%,.\s()-]+\)$/.test(str)) return str;
+      return 'linear-gradient(135deg, #082f49 0%, #0369a1 45%, #1d4ed8 100%)';
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '—';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('clock').textContent = `${hh}:${mm}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // Fetch catalog from API
+    async function fetchCatalog(notify = false) {
+      try {
+        const res = await fetch('/api/games', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.games = data.games || [];
+        state.totalPlays = data.totalPlays || 0;
+        state.adminPinRequired = Boolean(data.adminPinRequired);
+        document.getElementById('pin-field').style.display = state.adminPinRequired ? 'flex' : 'none';
+        document.getElementById('delete-pin-field').style.display = state.adminPinRequired ? 'flex' : 'none';
+        renderAll();
+        if (notify) showToast(`Catálogo atualizado (${state.games.length} jogos)`);
+      } catch (err) {
+        document.getElementById('server-summary').textContent = 'Offline / Erro de ligação';
+        console.error(err);
+      }
+    }
+
+    function getMyShowcaseGames() {
+      return state.games.filter((g) => state.myLibrary.has(g.id));
+    }
+
+    function getFilteredGames() {
+      const q = state.search.trim().toLowerCase();
+      let list = getMyShowcaseGames().filter((g) => {
+        if (state.activeFilter === 'FAV' && !state.favorites.has(g.id)) return false;
+        if (state.activeFilter.startsWith('GENRE:') && g.genre !== state.activeFilter.slice(6)) return false;
+        if (!q) return true;
+        const hay = `${g.title} ${g.subtitle} ${g.description} ${g.genre} ${(g.tags || []).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      list = [...list];
+      const sortId = SORT_MODES[state.sortIndex].id;
+      if (sortId === 'plays') list.sort((a, b) => (b.plays || 0) - (a.plays || 0));
+      else if (sortId === 'recent') list.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      else if (sortId === 'az') list.sort((a, b) => a.title.localeCompare(b.title, 'pt'));
+      return list;
+    }
+
+    function getShelfItems() {
+      const games = getFilteredGames();
+      return [...games, { __isAddCard: true, id: '__add__' }];
+    }
+
+    function renderSummary() {
+      const myN = getMyShowcaseGames().length;
+      const catN = state.games.length;
+      document.getElementById('server-summary').textContent =
+        `ONLINE • ${myN} na Vitrine • ${catN} no Catálogo`;
+    }
+
+    function renderFilterTabs() {
+      const wrap = document.getElementById('filter-tabs');
+      const myGames = getMyShowcaseGames();
+      const genres = Array.from(new Set(myGames.map((g) => g.genre).filter(Boolean)));
+      state.filtersList = [
+        { id: 'ALL', label: `Vitrine (${myGames.length})` },
+        { id: 'FAV', label: `★ Favoritos (${myGames.filter((g) => state.favorites.has(g.id)).length})` },
+        ...genres.map((g) => ({ id: `GENRE:${g}`, label: g }))
+      ];
+      if (!state.filtersList.some((f) => f.id === state.activeFilter)) {
+        state.activeFilter = 'ALL';
+      }
+      wrap.innerHTML = state.filtersList
+        .map(
+          (f) =>
+            `<button type="button" class="tab-pill ${state.activeFilter === f.id ? 'active' : ''}" data-filter="${escapeHtml(f.id)}">${escapeHtml(f.label)}</button>`
+        )
+        .join('');
+      wrap.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          state.shelfIndex = 0;
+          state.zone = 'shelf';
+          playUiSound('tab');
+          renderAll();
+        });
+      });
+      const activeTab = wrap.querySelector('.tab-pill.active');
+      if (activeTab) {
+        const targetLeft = activeTab.offsetLeft - (wrap.clientWidth - activeTab.offsetWidth) / 2;
+        wrap.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      }
+    }
+
+    function renderShelf() {
+      const track = document.getElementById('shelf-track');
+      const items = getShelfItems();
+      if (state.shelfIndex >= items.length) state.shelfIndex = Math.max(0, items.length - 1);
+
+      const gameCount = items.length - 1;
+      document.getElementById('shelf-count').textContent = `${gameCount} ${gameCount === 1 ? 'JOGO' : 'JOGOS'}`;
+      document.getElementById('sort-label').textContent = `ORDEM: ${SORT_MODES[state.sortIndex].label}`;
+
+      const searchChip = document.getElementById('search-active-chip');
+      if (state.search.trim()) {
+        document.getElementById('search-active-text').textContent = `Filtro: "${state.search.trim()}"`;
+        searchChip.classList.add('show');
+      } else {
+        searchChip.classList.remove('show');
+      }
+
+      track.innerHTML = '';
+      items.forEach((item, idx) => {
+        const isFocused = idx === state.shelfIndex;
+        const tile = document.createElement('div');
+        tile.dataset.idx = String(idx);
+
+        if (item.__isAddCard) {
+          tile.className = `game-tile add-tile ${isFocused ? 'focused' : ''}`;
+          tile.innerHTML = `
+            <div class="add-plus">🏪</div>
+            <div style="font-size:13px;font-weight:800;color:#fff;">Escolher Jogos</div>
+            <div style="font-size:11px;color:#94a3b8;">${state.games.length} disponíveis no Catálogo</div>
+          `;
+          tile.addEventListener('click', () => {
+            if (state.shelfIndex !== idx) {
+              state.shelfIndex = idx;
+              state.zone = 'shelf';
+              renderShelf();
+              renderStage();
+            } else {
+              openStoreModal();
+            }
+          });
+          tile.addEventListener('dblclick', openStoreModal);
+        } else {
+          const isFav = state.favorites.has(item.id);
+          tile.className = `game-tile ${isFocused ? 'focused' : ''}`;
+          tile.style.background = safeGradient(item.gradient);
+          tile.innerHTML = `
+            <div class="tile-top">
+              ${item.badge ? `<span class="tile-badge hud-font">${escapeHtml(item.badge)}</span>` : '<span></span>'}
+              ${isFav ? `<span class="tile-fav">★</span>` : ''}
+            </div>
+            <div class="tile-emoji">${escapeHtml(item.icon || '🎮')}</div>
+            <div class="tile-bottom">
+              <div class="tile-title">${escapeHtml(item.title)}</div>
+              <div class="tile-sub">
+                <span>${escapeHtml(item.genre)}</span>
+                <span class="hud-font">▶ ${item.plays || 0}</span>
+              </div>
+            </div>
+          `;
+          tile.addEventListener('click', () => {
+            if (state.shelfIndex !== idx) {
+              state.shelfIndex = idx;
+              state.zone = 'shelf';
+              playUiSound('move');
+              renderShelf();
+              renderStage();
+            } else {
+              launchGame(item);
+            }
+          });
+        }
+        track.appendChild(tile);
+      });
+
+      // Smoothly center focused tile inside #shelf-track ONLY (never scroll page)
+      const focusedEl = track.children[state.shelfIndex];
+      if (focusedEl) {
+        const targetLeft = focusedEl.offsetLeft - (track.clientWidth - focusedEl.offsetWidth) / 2;
+        track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      }
+    }
+
+    function renderStage() {
+      const items = getShelfItems();
+      const current = items[state.shelfIndex];
+      const bgEl = document.getElementById('backdrop-gradient');
+      const artEl = document.getElementById('stage-art');
+      const badgesEl = document.getElementById('stage-badges');
+      const titleEl = document.getElementById('stage-title');
+      const subEl = document.getElementById('stage-subtitle');
+      const descEl = document.getElementById('stage-desc');
+      const tagsEl = document.getElementById('stage-tags');
+      const actionsEl = document.getElementById('stage-actions');
+
+      if (!current || current.__isAddCard) {
+        const addGrad = 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0ea5e9 100%)';
+        bgEl.style.background = addGrad;
+        artEl.style.background = addGrad;
+        document.documentElement.style.setProperty('--accent', '#38bdf8');
+        const emptyShowcase = getMyShowcaseGames().length === 0;
+        badgesEl.innerHTML = `<span class="platform-badge accent hud-font">🏪 CATÁLOGO DE JOGOS • ${state.games.length} DISPONÍVEIS</span>`;
+        titleEl.textContent = emptyShowcase ? 'A Tua Vitrine Está Vazia' : 'Explorar Catálogo de Jogos';
+        subEl.textContent = emptyShowcase
+          ? 'Escolhe os teus jogos favoritos do catálogo para montar a tua vitrine pessoal'
+          : 'Adiciona ou remove jogos da tua vitrine pessoal a qualquer momento';
+        descEl.textContent = 'Cada jogador tem a sua própria vitrine, saves individuais e conquistas. Abre o Catálogo para escolher quais jogos queres ter prontos a jogar aqui.';
+        tagsEl.innerHTML = `<span class="tag-chip">Vitrine Pessoal</span><span class="tag-chip">Dados Individuais</span><span class="tag-chip">Cloud Save</span><span class="tag-chip">Gamepad Ready</span>`;
+        actionsEl.innerHTML = `
+          <button id="act-store" class="btn btn-play" type="button">🏪 Explorar Catálogo (${state.games.length})</button>
+          <button id="act-upload" class="btn" type="button">＋ Enviar Jogo (.HTML)</button>
+        `;
+        document.getElementById('art-genre').textContent = 'CATÁLOGO';
+        document.getElementById('art-updated').textContent = `${getMyShowcaseGames().length} NA VITRINE`;
+        document.getElementById('art-emblem').textContent = '🏪';
+        document.getElementById('art-plays').textContent = `${state.games.length} jogos`;
+        document.getElementById('art-size').textContent = 'Individual';
+        document.getElementById('art-controls').textContent = 'Joystick / Teclado';
+
+        document.getElementById('act-store').addEventListener('click', openStoreModal);
+        document.getElementById('act-upload').addEventListener('click', openUploadModal);
+        applyActionFocus();
+        return;
+      }
+
+      const grad = safeGradient(current.gradient);
+      const accent = /^#[0-9a-fA-F]{3,8}$/.test(current.accent || '') ? current.accent : '#38bdf8';
+      document.documentElement.style.setProperty('--accent', accent);
+      bgEl.style.background = grad;
+      artEl.style.background = grad;
+
+      const isFav = state.favorites.has(current.id);
+      badgesEl.innerHTML = `
+        ${current.featured ? `<span class="platform-badge accent hud-font">★ DESTAQUE</span>` : ''}
+        ${current.badge ? `<span class="platform-badge hud-font">${escapeHtml(current.badge)}</span>` : ''}
+        <span class="platform-badge hud-font">🎮 GAMEPAD READY</span>
+        ${isFav ? `<span class="platform-badge fav hud-font">★ FAVORITO</span>` : ''}
+      `;
+      titleEl.textContent = current.title;
+      subEl.textContent = current.subtitle || current.genre;
+      descEl.textContent = current.description || 'Jogo pronto a jogar diretamente no navegador.';
+      tagsEl.innerHTML = (current.tags || []).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('');
+
+      actionsEl.innerHTML = `
+        <button id="act-play" class="btn btn-play" type="button">▶ JOGAR AGORA</button>
+        <button id="act-fav" class="btn" type="button">${isFav ? '★ Nos Favoritos' : '☆ Favorito'}</button>
+        <button id="act-lb" class="btn" type="button" style="border-color:rgba(251,191,36,0.45);color:#fde68a;">🏆 Ranking</button>
+        <a id="act-popout" class="btn" href="${escapeHtml(current.playUrl)}" target="_blank" rel="noopener">↗ Nova Aba</a>
+        <button id="act-remove-lib" class="btn btn-danger" type="button" title="Tirar da tua vitrine pessoal (continua disponível no Catálogo)">✕ Tirar da Vitrine</button>
+      `;
+
+      document.getElementById('art-genre').textContent = current.genre || 'ARCADE';
+      document.getElementById('art-updated').textContent = current.updatedAt
+        ? new Date(current.updatedAt).toLocaleDateString('pt-PT')
+        : 'ONLINE';
+      document.getElementById('art-emblem').textContent = current.icon || '🎮';
+      document.getElementById('art-plays').textContent = String(current.plays || 0);
+      document.getElementById('art-size').textContent = formatSize(current.sizeBytes);
+      document.getElementById('art-controls').textContent = current.controls || 'Joystick / Teclado';
+
+      document.getElementById('act-play').addEventListener('click', () => launchGame(current));
+      document.getElementById('act-fav').addEventListener('click', () => toggleFavorite(current));
+      document.getElementById('act-lb').addEventListener('click', () => openLeaderboardModal(current));
+      document.getElementById('act-remove-lib').addEventListener('click', () => toggleGameInLibrary(current.id, current.title));
+      applyActionFocus();
+    }
+
+    function applyActionFocus() {
+      const buttons = Array.from(document.querySelectorAll('#stage-actions > *'));
+      buttons.forEach((el, i) => {
+        el.classList.toggle('gp-focused', state.zone === 'actions' && i === state.actionIndex);
+      });
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderFilterTabs();
+      renderShelf();
+      renderStage();
+    }
+
+    function toggleFavorite(game) {
+      if (!game || game.__isAddCard) return;
+      if (state.favorites.has(game.id)) {
+        state.favorites.delete(game.id);
+        showToast(`Removido dos favoritos: ${game.title}`);
+      } else {
+        state.favorites.add(game.id);
+        showToast(`★ Adicionado aos favoritos: ${game.title}`);
+      }
+      saveFavorites();
+      playUiSound('confirm');
+      renderAll();
+      if (cloud.online && cloud.user) {
+        const favArr = Array.from(state.favorites);
+        cloud.user.favorites = favArr;
+        persistCloudAuth();
+        pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ favorites: favArr })
+        }).catch(() => {});
+      }
+    }
+
+    // Launch Game in Fullscreen Overlay
+    async function launchGame(game) {
+      if (!cloud.user) { openAuthModal(true); showToast('Inicia sessão ou cria uma conta para jogar.'); return; }
+      if (!game || game.__isAddCard) return;
+      playUiSound('confirm');
+      state.activeGame = game;
+      state.playStartedAt = Date.now();
+      clearInterval(state.autoSyncTimer);
+      state.autoSyncTimer = setInterval(() => {
+        if (state.activeGame && cloud.online && cloud.user) {
+          syncGameToCloud(state.activeGame.id, 0, true).catch(() => {});
+        }
+      }, 20000);
+      document.getElementById('player-icon').textContent = game.icon || '🎮';
+      document.getElementById('player-title').textContent = game.title;
+      document.getElementById('btn-popout-game').href = game.playUrl;
+      const frame = document.getElementById('player-frame');
+      frame.src = game.entryUrl;
+      document.getElementById('player-overlay').classList.add('open');
+
+      try {
+        await fetch(`/api/games/${encodeURIComponent(game.id)}/play`, { method: 'POST' });
+        game.plays = (game.plays || 0) + 1;
+        state.totalPlays += 1;
+        renderSummary();
+      } catch {}
+
+      setTimeout(() => { try { frame.focus(); } catch {} }, 120);
+    }
+
+    function closePlayer() {
+      if (!state.activeGame) return;
+      playUiSound('back');
+      clearInterval(state.autoSyncTimer);
+      state.autoSyncTimer = null;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      const closedGame = state.activeGame;
+      const durationSec = state.playStartedAt ? Math.max(1, Math.round((Date.now() - state.playStartedAt) / 1000)) : 0;
+      const frame = document.getElementById('player-frame');
+      frame.src = 'about:blank';
+      document.getElementById('player-overlay').classList.remove('open');
+      state.activeGame = null;
+      state.playStartedAt = 0;
+      if (closedGame && cloud.user) {
+        syncGameToCloud(closedGame.id, durationSec, false).catch(() => {});
+      }
+      fetchCatalog(false);
+    }
+
+    // Modals management
+    function getOpenModal() {
+      for (const id of ['search-modal', 'delete-modal', 'upload-modal', 'auth-modal', 'leaderboard-modal', 'store-modal']) {
+        const el = document.getElementById(id);
+        if (el.classList.contains('open')) return el;
+      }
+      return null;
+    }
+
+    function getModalFocusables(modal) {
+      if (!modal) return [];
+      return Array.from(modal.querySelectorAll('button, input:not([type="file"]), select, textarea, .dropzone'))
+        .filter((el) => el.offsetParent !== null && !el.disabled);
+    }
+
+    function focusModalItem(delta = 0) {
+      const modal = getOpenModal();
+      if (!modal) return;
+      const list = getModalFocusables(modal);
+      if (!list.length) return;
+      state.modalFocusIndex = (state.modalFocusIndex + delta + list.length) % list.length;
+      list.forEach((el, i) => el.classList.toggle('gp-focused', i === state.modalFocusIndex));
+      const target = list[state.modalFocusIndex];
+      target.scrollIntoView({ block: 'nearest' });
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+        target.focus();
+      }
+    }
+
+    function openSearchModal() {
+      playUiSound('confirm');
+      const modal = document.getElementById('search-modal');
+      modal.classList.add('open');
+      const input = document.getElementById('search-input');
+      input.value = state.search;
+      state.modalFocusIndex = 1;
+      setTimeout(() => input.focus(), 40);
+    }
+    function closeSearchModal() {
+      document.getElementById('search-modal').classList.remove('open');
+      playUiSound('back');
+    }
+
+    function openUploadModal() {
+      playUiSound('confirm');
+      state.uploadedHtml = '';
+      document.getElementById('upload-form').reset();
+      document.getElementById('dropzone-label').innerHTML = 'Clique ou arraste um ficheiro <code>.html</code> do jogo';
+      const msg = document.getElementById('upload-msg');
+      msg.textContent = '';
+      msg.className = 'form-msg';
+      document.getElementById('upload-modal').classList.add('open');
+      state.modalFocusIndex = 1;
+      focusModalItem(0);
+    }
+    function closeUploadModal() {
+      document.getElementById('upload-modal').classList.remove('open');
+      playUiSound('back');
+    }
+
+    function openDeleteModal(game) {
+      if (!game || game.__isAddCard) return;
+      playUiSound('confirm');
+      state.deleteTarget = game;
+      document.getElementById('delete-desc').textContent = `Tem a certeza de que pretende remover "${game.title}" permanentemente do servidor?`;
+      document.getElementById('delete-pin').value = '';
+      const msg = document.getElementById('delete-msg');
+      msg.textContent = '';
+      msg.className = 'form-msg';
+      document.getElementById('delete-modal').classList.add('open');
+      state.modalFocusIndex = 1;
+      focusModalItem(0);
+    }
+    function closeDeleteModal() {
+      document.getElementById('delete-modal').classList.remove('open');
+      state.deleteTarget = null;
+      playUiSound('back');
+    }
+
+    async function confirmDeleteGame() {
+      if (!state.deleteTarget) return;
+      const msg = document.getElementById('delete-msg');
+      const btn = document.getElementById('btn-confirm-delete');
+      btn.disabled = true;
+      try {
+        const headers = {};
+        const pin = document.getElementById('delete-pin').value.trim();
+        if (pin) headers['X-Admin-Pin'] = pin;
+        const res = await fetch(`/api/games/${encodeURIComponent(state.deleteTarget.id)}`, {
+          method: 'DELETE',
+          headers
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.textContent = data.error || 'Erro ao remover jogo.';
+          msg.className = 'form-msg err';
+          return;
+        }
+        const removedTitle = state.deleteTarget.title;
+        closeDeleteModal();
+        state.zone = 'shelf';
+        await fetchCatalog(false);
+        showToast(`🗑 "${removedTitle}" removido do catálogo.`);
+      } catch {
+        msg.textContent = 'Erro de rede ao remover jogo.';
+        msg.className = 'form-msg err';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Navigation Helpers (Shared by Gamepad & Keyboard)
+    function navLeft() {
+      if (getOpenModal()) { focusModalItem(-1); playUiSound('move'); return; }
+      if (state.zone === 'actions') {
+        const btns = document.querySelectorAll('#stage-actions > *');
+        if (!btns.length) return;
+        state.actionIndex = (state.actionIndex - 1 + btns.length) % btns.length;
+        applyActionFocus();
+        playUiSound('move');
+      } else {
+        const items = getShelfItems();
+        if (!items.length) return;
+        state.shelfIndex = (state.shelfIndex - 1 + items.length) % items.length;
+        renderShelf();
+        renderStage();
+        playUiSound('move');
+      }
+    }
+
+    function navRight() {
+      if (getOpenModal()) { focusModalItem(1); playUiSound('move'); return; }
+      if (state.zone === 'actions') {
+        const btns = document.querySelectorAll('#stage-actions > *');
+        if (!btns.length) return;
+        state.actionIndex = (state.actionIndex + 1) % btns.length;
+        applyActionFocus();
+        playUiSound('move');
+      } else {
+        const items = getShelfItems();
+        if (!items.length) return;
+        state.shelfIndex = (state.shelfIndex + 1) % items.length;
+        renderShelf();
+        renderStage();
+        playUiSound('move');
+      }
+    }
+
+    function navUp() {
+      if (getOpenModal()) { focusModalItem(-1); playUiSound('move'); return; }
+      if (state.zone === 'shelf') {
+        state.zone = 'actions';
+        state.actionIndex = 0;
+        applyActionFocus();
+        playUiSound('move');
+      }
+    }
+
+    function navDown() {
+      if (getOpenModal()) { focusModalItem(1); playUiSound('move'); return; }
+      if (state.zone === 'actions') {
+        state.zone = 'shelf';
+        applyActionFocus();
+        playUiSound('move');
+      }
+    }
+
+    function navConfirm() {
+      const modal = getOpenModal();
+      if (modal) {
+        const list = getModalFocusables(modal);
+        const target = list[state.modalFocusIndex];
+        if (target) target.click();
+        return;
+      }
+      const items = getShelfItems();
+      const current = items[state.shelfIndex];
+      if (state.zone === 'actions') {
+        const btns = document.querySelectorAll('#stage-actions > *');
+        if (btns[state.actionIndex]) btns[state.actionIndex].click();
+      } else if (current) {
+        if (current.__isAddCard) openStoreModal();
+        else launchGame(current);
+      }
+    }
+
+    function navBack() {
+      if (!cloud.user) return;
+      if (state.activeGame) { closePlayer(); return; }
+      if (document.getElementById('search-modal').classList.contains('open')) { closeSearchModal(); return; }
+      if (document.getElementById('delete-modal').classList.contains('open')) { closeDeleteModal(); return; }
+      if (document.getElementById('upload-modal').classList.contains('open')) { closeUploadModal(); return; }
+      if (document.getElementById('auth-modal').classList.contains('open')) { closeAuthModal(); return; }
+      if (document.getElementById('leaderboard-modal').classList.contains('open')) { closeLeaderboardModal(); return; }
+      if (document.getElementById('store-modal').classList.contains('open')) { closeStoreModal(); return; }
+      if (state.zone === 'actions') {
+        state.zone = 'shelf';
+        applyActionFocus();
+        playUiSound('back');
+      } else if (state.search) {
+        state.search = '';
+        state.shelfIndex = 0;
+        renderAll();
+        showToast('Pesquisa limpa');
+        playUiSound('back');
+      }
+    }
+
+    function switchFilterTab(delta) {
+      if (getOpenModal() || state.activeGame) return;
+      if (!state.filtersList.length) return;
+      const curIdx = state.filtersList.findIndex((f) => f.id === state.activeFilter);
+      const nextIdx = (curIdx + delta + state.filtersList.length) % state.filtersList.length;
+      state.activeFilter = state.filtersList[nextIdx].id;
+      state.shelfIndex = 0;
+      state.zone = 'shelf';
+      playUiSound('tab');
+      renderAll();
+    }
+
+    function cycleSort() {
+      if (getOpenModal() || state.activeGame) return;
+      state.sortIndex = (state.sortIndex + 1) % SORT_MODES.length;
+      state.shelfIndex = 0;
+      playUiSound('tab');
+      renderAll();
+      showToast(`Ordenação: ${SORT_MODES[state.sortIndex].label}`);
+    }
+
+    // Dynamic Controller Glyph Labels (PlayStation vs Xbox vs Nintendo vs Keyboard)
+    function updateControllerHints(type, name = '') {
+      state.gpType = type;
+      state.gpName = name;
+      const pill = document.getElementById('gp-status');
+      const label = document.getElementById('gp-label');
+      const lb = document.getElementById('hint-lb');
+      const rb = document.getElementById('hint-rb');
+      const legA = document.getElementById('leg-a');
+      const legB = document.getElementById('leg-b');
+      const legX = document.getElementById('leg-x');
+      const legY = document.getElementById('leg-y');
+      const legLR = document.getElementById('leg-lr');
+
+      if (type === 'keyboard') {
+        pill.classList.remove('connected');
+        label.textContent = 'Teclado / Rato';
+        lb.textContent = 'Q'; rb.textContent = 'E';
+        legA.textContent = 'ENTER'; legB.textContent = 'ESC';
+        legX.textContent = 'F'; legY.textContent = '/'; legLR.textContent = 'Q / E';
+        return;
+      }
+
+      pill.classList.add('connected');
+      if (type === 'ps') {
+        label.textContent = 'PlayStation Conectado';
+        lb.textContent = 'L1'; rb.textContent = 'R1';
+        legA.textContent = '✕'; legB.textContent = '○';
+        legX.textContent = '□'; legY.textContent = '△'; legLR.textContent = 'L1 / R1';
+      } else if (type === 'nintendo') {
+        label.textContent = 'Nintendo Conectado';
+        lb.textContent = 'L'; rb.textContent = 'R';
+        legA.textContent = 'A'; legB.textContent = 'B';
+        legX.textContent = 'Y'; legY.textContent = 'X'; legLR.textContent = 'L / R';
+      } else {
+        label.textContent = name ? `Comando: ${name.slice(0, 18)}` : 'Comando Xbox Conectado';
+        lb.textContent = 'LB'; rb.textContent = 'RB';
+        legA.textContent = 'A'; legB.textContent = 'B';
+        legX.textContent = 'X'; legY.textContent = 'Y'; legLR.textContent = 'LB / RB';
+      }
+    }
+
+    function detectControllerType(id = '') {
+      const s = id.toLowerCase();
+      if (s.includes('dualsense') || s.includes('dualshock') || s.includes('playstation') || s.includes('054c')) return 'ps';
+      if (s.includes('nintendo') || s.includes('pro controller') || s.includes('joy-con') || s.includes('057e')) return 'nintendo';
+      return 'xbox';
+    }
+
+    // Gamepad Polling Engine (60fps with edge detection & repeat)
+    const gpPrevButtons = new Map();
+    let lastAxisTime = 0;
+    let exitChordStart = 0;
+
+    window.addEventListener('gamepadconnected', (e) => {
+      const gp = e.gamepad;
+      const type = detectControllerType(gp.id);
+      updateControllerHints(type, gp.id);
+      showToast(`🎮 Comando ligado: ${gp.id.split('(')[0].trim()}`);
+      playUiSound('confirm');
+    });
+
+    window.addEventListener('gamepaddisconnected', () => {
+      const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      if (!pads.length) {
+        updateControllerHints('keyboard');
+        showToast('Comando desligado — modo Teclado/Rato');
+      }
+    });
+
+    function pollGamepads(ts) {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let activePad = null;
+      for (const p of pads) {
+        if (p && p.connected) { activePad = p; break; }
+      }
+
+      if (activePad) {
+        if (state.gpType === 'keyboard') {
+          updateControllerHints(detectControllerType(activePad.id), activePad.id);
+        }
+
+        const b = activePad.buttons;
+        const pressed = (i) => Boolean(b[i] && (b[i].pressed || b[i].value > 0.5));
+        const justPressed = (i) => {
+          const cur = pressed(i);
+          const prev = gpPrevButtons.get(i) || false;
+          gpPrevButtons.set(i, cur);
+          return cur && !prev;
+        };
+
+        // When a game is playing inside iframe, only listen for Exit Chord (Select+Start held 600ms or Guide btn 16)
+        if (state.activeGame) {
+          if ((pressed(8) && pressed(9)) || pressed(16)) {
+            if (!exitChordStart) exitChordStart = ts;
+            if (ts - exitChordStart > 550) {
+              exitChordStart = 0;
+              closePlayer();
+            }
+          } else {
+            exitChordStart = 0;
+          }
+          for (let i = 0; i < b.length; i++) gpPrevButtons.set(i, pressed(i));
+          requestAnimationFrame(pollGamepads);
+          return;
+        }
+
+        // Buttons (Standard Gamepad Mapping)
+        if (justPressed(0)) navConfirm();                 // A / Cross
+        if (justPressed(1)) navBack();                    // B / Circle
+        if (justPressed(2)) {                             // X / Square -> Favorite
+          const cur = getShelfItems()[state.shelfIndex];
+          if (!getOpenModal() && cur && !cur.__isAddCard) toggleFavorite(cur);
+        }
+        if (justPressed(3)) {                             // Y / Triangle -> Search
+          if (!getOpenModal()) openSearchModal();
+        }
+        if (justPressed(4)) switchFilterTab(-1);          // LB / L1
+        if (justPressed(5)) switchFilterTab(1);           // RB / R1
+        if (justPressed(7)) cycleSort();                  // RT / R2
+        if (justPressed(12)) navUp();                     // D-pad Up
+        if (justPressed(13)) navDown();                   // D-pad Down
+        if (justPressed(14)) navLeft();                   // D-pad Left
+        if (justPressed(15)) navRight();                  // D-pad Right
+
+        // Left Analog Stick with deadzone & repeat delay
+        const axX = activePad.axes[0] || 0;
+        const axY = activePad.axes[1] || 0;
+        const DEADZONE = 0.52;
+        if (ts - lastAxisTime > 190) {
+          if (axX < -DEADZONE) { navLeft(); lastAxisTime = ts; }
+          else if (axX > DEADZONE) { navRight(); lastAxisTime = ts; }
+          else if (axY < -DEADZONE) { navUp(); lastAxisTime = ts; }
+          else if (axY > DEADZONE) { navDown(); lastAxisTime = ts; }
+        }
+      }
+
+      requestAnimationFrame(pollGamepads);
+    }
+    requestAnimationFrame(pollGamepads);
+
+    // Keyboard Navigation (mirrors Gamepad 1:1)
+    window.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        navBack();
+        return;
+      }
+      if (state.activeGame) return;
+
+      if (typing) {
+        if (e.key === 'Enter' && document.getElementById('search-modal').classList.contains('open')) {
+          e.preventDefault();
+          applySearch();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); navLeft(); }
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); navRight(); }
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); navUp(); }
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); navDown(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navConfirm(); }
+      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); switchFilterTab(-1); }
+      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); switchFilterTab(1); }
+      else if (e.key === 'f' || e.key === 'F') {
+        const cur = getShelfItems()[state.shelfIndex];
+        if (!getOpenModal() && cur && !cur.__isAddCard) toggleFavorite(cur);
+      } else if (e.key === '/') {
+        e.preventDefault();
+        if (!getOpenModal()) openSearchModal();
+      }
+    });
+
+    // Search handlers
+    function applySearch() {
+      state.search = document.getElementById('search-input').value;
+      state.shelfIndex = 0;
+      state.zone = 'shelf';
+      closeSearchModal();
+      renderAll();
+    }
+
+    document.getElementById('btn-search').addEventListener('click', openSearchModal);
+    document.getElementById('btn-close-search').addEventListener('click', closeSearchModal);
+    document.getElementById('btn-apply-search').addEventListener('click', applySearch);
+    document.getElementById('btn-clear-search').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      applySearch();
+    });
+    document.getElementById('search-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'search-modal') closeSearchModal();
+    });
+
+    // Delete handlers
+    document.getElementById('btn-close-delete').addEventListener('click', closeDeleteModal);
+    document.getElementById('btn-cancel-delete').addEventListener('click', closeDeleteModal);
+    document.getElementById('btn-confirm-delete').addEventListener('click', confirmDeleteGame);
+    document.getElementById('delete-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'delete-modal') closeDeleteModal();
+    });
+
+    // Top tray buttons
+    document.getElementById('btn-duration').addEventListener('click', cycleDuration);
+    document.getElementById('btn-challenge').addEventListener('click', cycleChallenge);
+    document.getElementById('btn-sort').addEventListener('click', cycleSort);
+    document.getElementById('btn-refresh').addEventListener('click', () => fetchCatalog(true));
+    document.getElementById('btn-store-top').addEventListener('click', openStoreModal);
+    document.getElementById('btn-add-top').addEventListener('click', openUploadModal);
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      document.getElementById('btn-sound').textContent = state.soundOn ? '🔊' : '🔇';
+      showToast(state.soundOn ? 'Sons da interface ligados' : 'Sons da interface desligados');
+    });
+
+    // Player controls
+    document.getElementById('btn-close-player').addEventListener('click', closePlayer);
+    document.getElementById('btn-reload-game').addEventListener('click', () => {
+      if (!state.activeGame) return;
+      const frame = document.getElementById('player-frame');
+      frame.src = `${state.activeGame.entryUrl}?r=${Date.now()}`;
+      setTimeout(() => { try { frame.focus(); } catch {} }, 120);
+    });
+    document.getElementById('btn-fullscreen-game').addEventListener('click', () => {
+      const overlay = document.getElementById('player-overlay');
+      if (!document.fullscreenElement) overlay.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+
+    // Upload modal handlers
+    function handleHtmlFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.uploadedHtml = String(reader.result || '');
+        document.getElementById('dropzone-label').textContent = `✓ Carregado: ${file.name} (${formatSize(file.size)})`;
+        const titleInput = document.getElementById('up-title');
+        if (!titleInput.value.trim()) {
+          titleInput.value = file.name.replace(/\.html?$/i, '').replace(/[_-]+/g, ' ');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    document.getElementById('btn-close-upload').addEventListener('click', closeUploadModal);
+    document.getElementById('btn-cancel-upload').addEventListener('click', closeUploadModal);
+    document.getElementById('upload-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'upload-modal') closeUploadModal();
+    });
+
+    const dz = document.getElementById('dropzone');
+    const fi = document.getElementById('file-input');
+    dz.addEventListener('click', () => fi.click());
+    fi.addEventListener('change', (e) => handleHtmlFile(e.target.files[0]));
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+      handleHtmlFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('upload-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('upload-msg');
+      if (!state.uploadedHtml) {
+        msg.textContent = 'Selecione primeiro um ficheiro .html do jogo.';
+        msg.className = 'form-msg err';
+        return;
+      }
+      const btn = document.getElementById('btn-submit-upload');
+      btn.disabled = true;
+      msg.textContent = 'A guardar no servidor...';
+      msg.className = 'form-msg';
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        const pin = document.getElementById('up-pin').value.trim();
+        if (pin) headers['X-Admin-Pin'] = pin;
+
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            title: document.getElementById('up-title').value.trim(),
+            genre: document.getElementById('up-genre').value.trim() || 'Arcade',
+            icon: document.getElementById('up-icon').value.trim() || '🕹️',
+            controls: document.getElementById('up-controls').value.trim() || 'Joystick / Teclado',
+            description: document.getElementById('up-desc').value.trim(),
+            tags: document.getElementById('up-tags').value.trim(),
+            gradient: document.getElementById('up-gradient').value,
+            htmlContent: state.uploadedHtml
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.textContent = data.error || 'Falha ao enviar jogo.';
+          msg.className = 'form-msg err';
+          return;
+        }
+        closeUploadModal();
+        await fetchCatalog(false);
+        showToast(`🎮 "${data.game.title}" adicionado ao catálogo!`);
+      } catch {
+        msg.textContent = 'Erro de rede ao guardar o jogo.';
+        msg.className = 'form-msg err';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---------- PocketBase Self-Hosted Auth, Cloud Sync & Global Rankings ----------
+    const cloud = {
+      online: false,
+      token: '',
+      user: null,
+      authMode: 'login'
+    };
+
+    const GAME_STORAGE_PREFIXES = {
+      'asas-de-aco': ['asas_de_aco'],
+      'bunker-47': ['bunker47', 'bunker_47'],
+      'asfalto-turbo': ['asfalto', 'asphalt'],
+      'blindado-de-ferro': ['blindado'],
+      'furia-naval': ['furia_naval', 'furianaval'],
+      'orbita-zero': ['orbita_zero', 'orbitazero'],
+      'falcao-resgate': ['falcao_resgate', 'falcaoresgate'],
+      'futebol-relampago': ['futebol_relampago', 'futebol'],
+      'muralha-de-fogo': ['muralha'],
+      'neo-brick': ['neo_brick', 'neobrick'],
+      'circuito-quantico': ['circuito'],
+      'turbo-drift-gp': ['tdgp_'],
+      'turbo-rush': ['turborush']
+    };
+
+    function syncHubSettingsToCloud() {
+      if (!cloud.online || !cloud.user) return;
+      const nextSettings = {
+        ...(cloud.user.hub_settings || {}),
+        duration: state.duration,
+        challenge: state.challenge
+      };
+      cloud.user.hub_settings = nextSettings;
+      persistCloudAuth();
+      pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ hub_settings: nextSettings })
+      }).catch(() => {});
+    }
+
+    function loadSavedCloudAuth() {
+      try {
+        const raw = localStorage.getItem('arcade_hub_pb_auth');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.token && parsed.user) {
+          cloud.token = parsed.token;
+          cloud.user = parsed.user;
+        }
+      } catch {}
+    }
+
+    function persistCloudAuth() {
+      try {
+        if (cloud.token && cloud.user) {
+          localStorage.setItem('arcade_hub_pb_auth', JSON.stringify({ token: cloud.token, user: cloud.user }));
+        } else {
+          localStorage.removeItem('arcade_hub_pb_auth');
+        }
+      } catch {}
+    }
+
+    const AVATAR_CHOICES = ['🎮', '✈️', '🪖', '🚀', '🧟', '⚽', '🏎️', '👑', '🦊', '🤖'];
+
+    function getUserAvatar() {
+      return (cloud.user && cloud.user.hub_settings && cloud.user.hub_settings.avatar) || '🎮';
+    }
+
+    function updateAuthButton() {
+      const btn = document.getElementById('btn-auth');
+      if (!btn) return;
+      if (cloud.user) {
+        const nm = (cloud.user.name || cloud.user.email || 'Jogador').split('@')[0].slice(0, 14);
+        btn.textContent = `${getUserAvatar()} ${nm}`;
+        btn.classList.add('connected');
+      } else {
+        btn.textContent = '👤 Entrar';
+        btn.classList.remove('connected');
+      }
+    }
+
+    function formatPlayTime(sec) {
+      if (!sec || sec < 60) return `${Math.max(0, Math.round(sec || 0))}s`;
+      const m = Math.floor(sec / 60);
+      if (m < 60) return `${m}m`;
+      return `${Math.floor(m / 60)}h ${m % 60}m`;
+    }
+
+    function renderAvatarPicker() {
+      const wrap = document.getElementById('prof-avatar-picker');
+      if (!wrap) return;
+      const cur = getUserAvatar();
+      wrap.innerHTML = AVATAR_CHOICES
+        .map((av) => `<button type="button" class="avatar-opt ${av === cur ? 'active' : ''}" data-av="${av}">${av}</button>`)
+        .join('');
+      wrap.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!cloud.user) return;
+          const nextAv = btn.dataset.av;
+          cloud.user.hub_settings = { ...(cloud.user.hub_settings || {}), avatar: nextAv };
+          persistCloudAuth();
+          document.getElementById('prof-avatar-big').textContent = nextAv;
+          updateAuthButton();
+          renderAvatarPicker();
+          if (cloud.online) {
+            await pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ hub_settings: { ...(cloud.user.hub_settings || {}), duration: state.duration, challenge: state.challenge, avatar: nextAv } })
+            }).catch(() => {});
+          }
+          showToast(`Avatar atualizado: ${nextAv}`);
+        });
+      });
+    }
+
+    async function loadProfileStats() {
+      if (!cloud.user) return;
+      document.getElementById('prof-stat-lib').textContent = `${getMyShowcaseGames().length} jogos`;
+      document.getElementById('prof-avatar-big').textContent = getUserAvatar();
+      document.getElementById('prof-edit-name').value = cloud.user.name || '';
+      renderAvatarPicker();
+      const histEl = document.getElementById('prof-history');
+      if (!cloud.online) {
+        histEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">PocketBase offline — liga o servidor para ver histórico e estatísticas na nuvem.</div>';
+        return;
+      }
+      try {
+        const uid = cloud.user.id;
+        const [sessData, lbData] = await Promise.all([
+          pbFetch(`/api/collections/play_sessions/records?filter=${encodeURIComponent(`user="${uid}"`)}&sort=-id&perPage=50`),
+          pbFetch(`/api/collections/leaderboards/records?filter=${encodeURIComponent(`user="${uid}"`)}&sort=-score&perPage=20`)
+        ]);
+        const sessions = sessData.items || [];
+        const totalSec = sessions.reduce((acc, s) => acc + Number(s.duration_sec || 0), 0);
+        const topScore = (lbData.items && lbData.items[0]) ? Number(lbData.items[0].score || 0) : 0;
+        const medalsCount = (lbData.items || []).filter((x) => x.medal).length;
+        document.getElementById('prof-stat-time').textContent = formatPlayTime(totalSec);
+        document.getElementById('prof-stat-sessions').textContent = String(sessions.length);
+        document.getElementById('prof-stat-score').textContent = medalsCount > 0 ? `${topScore.toLocaleString('pt-PT')} (${medalsCount}🏅)` : topScore.toLocaleString('pt-PT');
+
+        if (!sessions.length) {
+          histEl.innerHTML = '<div style="font-size:12px;color:#64748b;">Ainda sem partidas registadas nesta conta. Joga qualquer jogo para registar!</div>';
+        } else {
+          histEl.innerHTML = sessions.slice(0, 6).map((s) => {
+            const g = state.games.find((x) => x.id === s.game_id);
+            const dt = s.created ? ` • ${new Date(s.created).toLocaleDateString('pt-PT')}` : '';
+            return `<div class="prof-hist-row">
+              <span>${escapeHtml(g?.icon || '🎮')} <strong>${escapeHtml(g?.title || s.game_id)}</strong></span>
+              <span class="hud-font" style="font-size:11px;color:#94a3b8;">${formatPlayTime(s.duration_sec)}${dt}</span>
+            </div>`;
+          }).join('');
+        }
+      } catch {
+        histEl.innerHTML = '<div style="font-size:12px;color:#64748b;">Não foi possível carregar o histórico agora.</div>';
+      }
+    }
+
+    async function pbFetch(path, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (cloud.token) headers['Authorization'] = `Bearer ${cloud.token}`;
+      if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+      const res = await fetch(`/pb${path}`, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function checkCloudStatus(shouldPull = false) {
+      try {
+        const res = await fetch('/api/cloud/status', { cache: 'no-store' });
+        const data = await res.json();
+        cloud.online = Boolean(data.online);
+      } catch {
+        cloud.online = false;
+      }
+      const banner = document.getElementById('pb-status-banner');
+      if (banner) {
+        banner.innerHTML = cloud.online
+          ? '🟢 <strong>PocketBase Online</strong> — Cloud Save, Contas e Rankings Globais ativos.'
+          : '🟡 <strong>Modo Local (PocketBase desligado)</strong> — Os jogos guardam localmente. Para ativar a nuvem, corre <code>docker compose up -d</code>.';
+      }
+      if (shouldPull && cloud.online && cloud.user) {
+        pullAllSavesFromCloud().catch(() => {});
+      }
+    }
+
+    function collectGameStorage(gameId) {
+      const prefixes = GAME_STORAGE_PREFIXES[gameId] || [gameId.replace(/-/g, '_'), gameId];
+      const payload = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.startsWith('arcade_hub_')) continue;
+          const kl = k.toLowerCase();
+          if (prefixes.some((p) => kl.includes(p))) {
+            payload[k] = localStorage.getItem(k);
+          }
+        }
+      } catch {}
+      return payload;
+    }
+
+    function extractBestScoreFromPayload(payload) {
+      let bestScore = 0;
+      let bestMedal = '';
+      const medalRank = { '': 0, '🥉': 1, '🥈': 2, '🥇': 3 };
+      for (const [k, raw] of Object.entries(payload || {})) {
+        if (/best/i.test(k) && /^\d+$/.test(String(raw))) {
+          bestScore = Math.max(bestScore, parseInt(raw, 10));
+        }
+        try {
+          const obj = JSON.parse(raw);
+          if (!obj || typeof obj !== 'object') continue;
+          if (typeof obj.bestScore === 'number') bestScore = Math.max(bestScore, obj.bestScore);
+          if (typeof obj.highScore === 'number') bestScore = Math.max(bestScore, obj.highScore);
+          if (typeof obj.best === 'number') bestScore = Math.max(bestScore, obj.best);
+          if (typeof obj.maxScore === 'number') bestScore = Math.max(bestScore, obj.maxScore);
+          const recs = obj.records || obj.missionRecords || obj.highScores || obj.scores;
+          if (recs && typeof recs === 'object') {
+            const list = Array.isArray(recs) ? recs : Object.values(recs);
+            for (const r of list) {
+              if (!r || typeof r !== 'object') continue;
+              const sc = Number(r.score || r.bestScore || 0);
+              if (sc > bestScore) bestScore = sc;
+              if (r.medal && (medalRank[r.medal] || 0) > (medalRank[bestMedal] || 0)) bestMedal = r.medal;
+            }
+          }
+        } catch {}
+      }
+      return { score: Math.round(bestScore), medal: bestMedal };
+    }
+
+    // Personal Showcase Library & Catalog Picker
+    function toggleGameInLibrary(gameId, title = '') {
+      if (!cloud.user) { openAuthModal(true); return; }
+      if (state.myLibrary.has(gameId)) {
+        state.myLibrary.delete(gameId);
+        showToast(`Removido da tua Vitrine: ${title || gameId}`);
+      } else {
+        state.myLibrary.add(gameId);
+        showToast(`✓ Adicionado à tua Vitrine: ${title || gameId}`);
+      }
+      saveMyLibrary();
+      playUiSound('confirm');
+      state.zone = 'shelf';
+      renderAll();
+      if (document.getElementById('store-modal').classList.contains('open')) renderStoreGrid();
+      if (cloud.online && cloud.user) {
+        pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ library: Array.from(state.myLibrary) })
+        }).catch(() => {});
+      }
+    }
+
+    let storeGenreFilter = 'ALL';
+
+    function renderStoreGenres() {
+      const wrap = document.getElementById('store-genres');
+      const genres = ['ALL', ...Array.from(new Set(state.games.map((g) => g.genre).filter(Boolean)))];
+      wrap.innerHTML = genres
+        .map((g) => `<button type="button" class="store-genre-pill ${storeGenreFilter === g ? 'active' : ''}" data-sg="${escapeHtml(g)}">${g === 'ALL' ? `Todos (${state.games.length})` : escapeHtml(g)}</button>`)
+        .join('');
+      wrap.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          storeGenreFilter = btn.dataset.sg;
+          playUiSound('tab');
+          renderStoreGenres();
+          renderStoreGrid();
+        });
+      });
+    }
+
+    function renderStoreGrid() {
+      const grid = document.getElementById('store-grid');
+      const q = (document.getElementById('store-search').value || '').trim().toLowerCase();
+      const filtered = state.games.filter((g) => {
+        if (storeGenreFilter !== 'ALL' && g.genre !== storeGenreFilter) return false;
+        if (!q) return true;
+        return `${g.title} ${g.genre} ${g.description} ${(g.tags || []).join(' ')}`.toLowerCase().includes(q);
+      });
+      document.getElementById('store-summary').textContent = `${getMyShowcaseGames().length} DE ${state.games.length} NA TUA VITRINE`;
+      grid.innerHTML = '';
+      for (const g of filtered) {
+        const inLib = state.myLibrary.has(g.id);
+        const card = document.createElement('div');
+        card.className = `store-card ${inLib ? 'added' : ''}`;
+        card.innerHTML = `
+          <div class="store-cover" style="background:${safeGradient(g.gradient)};">
+            <span class="tile-badge hud-font">${escapeHtml(g.badge || g.genre)}</span>
+            <span style="font-size:38px;line-height:1;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.5));">${escapeHtml(g.icon || '🎮')}</span>
+          </div>
+          <div class="store-body">
+            <div style="font-weight:800;font-size:14px;color:#fff;">${escapeHtml(g.title)}</div>
+            <div style="font-size:11px;color:#94a3b8;flex:1;line-height:1.4;">${escapeHtml(g.subtitle || g.genre)}</div>
+            <button type="button" class="btn ${inLib ? '' : 'btn-play'}" style="width:100%;padding:8px 12px;font-size:12px;${inLib ? 'border-color:rgba(52,211,153,0.55);color:#a7f3d0;background:rgba(6,78,59,0.28);' : ''}">
+              ${inLib ? '✓ Na Vitrine (Tirar)' : '＋ Adicionar à Vitrine'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => toggleGameInLibrary(g.id, g.title));
+        grid.appendChild(card);
+      }
+    }
+
+    function openStoreModal() {
+      if (!cloud.user) { openAuthModal(true); showToast('Cria uma conta ou entra para escolher jogos.'); return; }
+      playUiSound('confirm');
+      storeGenreFilter = 'ALL';
+      document.getElementById('store-search').value = '';
+      renderStoreGenres();
+      renderStoreGrid();
+      document.getElementById('store-modal').classList.add('open');
+    }
+    function closeStoreModal() {
+      document.getElementById('store-modal').classList.remove('open');
+      playUiSound('back');
+    }
+
+    document.getElementById('btn-close-store').addEventListener('click', closeStoreModal);
+    document.getElementById('btn-done-store').addEventListener('click', closeStoreModal);
+    document.getElementById('btn-store-upload').addEventListener('click', () => { closeStoreModal(); openUploadModal(); });
+    document.getElementById('store-search').addEventListener('input', renderStoreGrid);
+    document.getElementById('store-modal').addEventListener('click', (e) => { if (e.target.id === 'store-modal') closeStoreModal(); });
+
+    function clearAllGameLocalStorage() {
+      try {
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && !k.startsWith('arcade_hub_')) toRemove.push(k);
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k));
+      } catch {}
+    }
+
+    async function pullAllSavesFromCloud() {
+      if (!cloud.online || !cloud.user) return;
+      try {
+        const freshUser = await pbFetch(`/api/collections/users/records/${cloud.user.id}`);
+        if (freshUser && freshUser.id) {
+          cloud.user = { ...cloud.user, ...freshUser };
+          persistCloudAuth();
+          updateAuthButton();
+        }
+      } catch {}
+      clearAllGameLocalStorage();
+      const res = await pbFetch('/api/collections/game_saves/records?perPage=50');
+      for (const rec of (res.items || [])) {
+        if (rec && rec.payload && typeof rec.payload === 'object') {
+          for (const [k, v] of Object.entries(rec.payload)) {
+            if (!k.startsWith('arcade_hub_') && typeof v === 'string') {
+              try { localStorage.setItem(k, v); } catch {}
+            }
+          }
+        }
+      }
+      // Restore user personal showcase library, favorites & hub settings
+      if (Array.isArray(cloud.user.library)) {
+        state.myLibrary = new Set(cloud.user.library);
+        saveMyLibrary();
+      }
+      if (Array.isArray(cloud.user.favorites)) {
+        state.favorites = new Set(cloud.user.favorites);
+        saveFavorites();
+      }
+      if (cloud.user.hub_settings && typeof cloud.user.hub_settings === 'object') {
+        if (cloud.user.hub_settings.duration) {
+          state.duration = cloud.user.hub_settings.duration;
+          try { localStorage.setItem('arcade_hub_duration', state.duration); } catch {}
+        }
+        if (cloud.user.hub_settings.challenge) {
+          state.challenge = cloud.user.hub_settings.challenge;
+          try { localStorage.setItem('arcade_hub_challenge', state.challenge); } catch {}
+        }
+        updateDurationUi();
+      }
+      renderAll();
+    }
+
+    async function syncGameToCloud(gameId, durationSec = 0, silent = false) {
+      if (!cloud.online || !cloud.user || !gameId) return;
+      const payload = collectGameStorage(gameId);
+      const userId = cloud.user.id;
+
+      // 1. Upsert game_saves
+      if (Object.keys(payload).length > 0) {
+        const filter = encodeURIComponent(`user="${userId}" && game_id="${gameId}"`);
+        const existing = await pbFetch(`/api/collections/game_saves/records?filter=${filter}&perPage=1`);
+        if (existing.items && existing.items.length > 0) {
+          await pbFetch(`/api/collections/game_saves/records/${existing.items[0].id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ payload })
+          });
+        } else {
+          await pbFetch('/api/collections/game_saves/records', {
+            method: 'POST',
+            body: JSON.stringify({ user: userId, game_id: gameId, payload })
+          });
+        }
+      }
+
+      // 2. Record play session
+      if (durationSec > 0) {
+        await pbFetch('/api/collections/play_sessions/records', {
+          method: 'POST',
+          body: JSON.stringify({ user: userId, game_id: gameId, duration_sec: durationSec })
+        }).catch(() => {});
+      }
+
+      // 3. Upsert global leaderboard if score > 0
+      const { score, medal } = extractBestScoreFromPayload(payload);
+      if (score > 0) {
+        const filter = encodeURIComponent(`user="${userId}" && game_id="${gameId}"`);
+        const existing = await pbFetch(`/api/collections/leaderboards/records?filter=${filter}&perPage=1`);
+        const playerName = cloud.user.name || (cloud.user.email || 'Jogador').split('@')[0];
+        if (existing.items && existing.items.length > 0) {
+          if (score >= (existing.items[0].score || 0)) {
+            await pbFetch(`/api/collections/leaderboards/records/${existing.items[0].id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ player_name: playerName, score, medal, difficulty: state.challenge })
+            });
+          }
+        } else {
+          await pbFetch('/api/collections/leaderboards/records', {
+            method: 'POST',
+            body: JSON.stringify({ user: userId, player_name: playerName, game_id: gameId, score, medal, difficulty: state.challenge })
+          });
+        }
+      }
+      if (!silent) showToast('☁️ Progresso sincronizado na nuvem!');
+    }
+
+    async function syncAllToCloud() {
+      if (!cloud.online || !cloud.user) return;
+      const mergedSettings = {
+        ...(cloud.user.hub_settings || {}),
+        duration: state.duration,
+        challenge: state.challenge
+      };
+      cloud.user.library = Array.from(state.myLibrary);
+      cloud.user.favorites = Array.from(state.favorites);
+      cloud.user.hub_settings = mergedSettings;
+      persistCloudAuth();
+      await pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          library: cloud.user.library,
+          favorites: cloud.user.favorites,
+          hub_settings: mergedSettings
+        })
+      }).catch(() => {});
+      for (const g of state.games) {
+        const p = collectGameStorage(g.id);
+        if (Object.keys(p).length > 0) await syncGameToCloud(g.id, 0, true).catch(() => {});
+      }
+      showToast('☁️ Todos os jogos sincronizados!');
+    }
+
+    // Flush active game session on tab close / reload
+    window.addEventListener('pagehide', () => {
+      if (!state.activeGame || !cloud.online || !cloud.user || !cloud.token) return;
+      const durationSec = state.playStartedAt ? Math.max(1, Math.round((Date.now() - state.playStartedAt) / 1000)) : 0;
+      if (durationSec > 0) {
+        fetch('/pb/api/collections/play_sessions/records', {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cloud.token}` },
+          body: JSON.stringify({ user: cloud.user.id, game_id: state.activeGame.id, duration_sec: durationSec })
+        }).catch(() => {});
+      }
+    });
+
+    function openAuthModal(locked = false) {
+      const mustLock = locked || !cloud.user;
+      if (!mustLock) playUiSound('confirm');
+      checkCloudStatus();
+      document.getElementById('auth-msg').textContent = '';
+      const logged = Boolean(cloud.user);
+      document.getElementById('auth-guest-view').style.display = logged ? 'none' : 'block';
+      document.getElementById('auth-profile-view').style.display = logged ? 'block' : 'none';
+      document.getElementById('btn-close-auth').style.display = mustLock ? 'none' : 'grid';
+      document.getElementById('btn-cancel-auth').style.display = mustLock ? 'none' : 'inline-flex';
+      document.getElementById('auth-modal-title').textContent = logged ? '☁️ Perfil & Cloud Save' : '🔒 Entrar no Arcade Hub';
+      if (logged) {
+        document.getElementById('prof-name').textContent = cloud.user.name || 'Jogador';
+        document.getElementById('prof-email').textContent = cloud.user.email || '';
+        loadProfileStats();
+      }
+      document.getElementById('auth-modal').classList.add('open');
+    }
+    function closeAuthModal() {
+      if (!cloud.user) return;
+      document.getElementById('auth-modal').classList.remove('open');
+      playUiSound('back');
+    }
+
+    function setAuthTab(mode) {
+      cloud.authMode = mode;
+      document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+      document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+      document.getElementById('auth-name-wrap').style.display = mode === 'register' ? 'flex' : 'none';
+      document.getElementById('btn-submit-auth').textContent = mode === 'register' ? 'Criar Conta' : 'Entrar';
+    }
+
+    async function openLeaderboardModal(game) {
+      if (!game || game.__isAddCard) return;
+      playUiSound('confirm');
+      document.getElementById('lb-modal-title').textContent = `🏆 Ranking Global — ${game.title}`;
+      const content = document.getElementById('lb-content');
+      content.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;">A carregar ranking...</div>';
+      document.getElementById('leaderboard-modal').classList.add('open');
+
+      try {
+        const filter = encodeURIComponent(`game_id="${game.id}"`);
+        const data = await pbFetch(`/api/collections/leaderboards/records?filter=${filter}&sort=-score&perPage=10`);
+        const items = data.items || [];
+        if (!items.length) {
+          content.innerHTML = '<div style="text-align:center;padding:28px;color:#94a3b8;">Ainda não há pontuações registadas para este jogo.<br/>Faz login em <strong>👤 Entrar</strong> e joga para inaugurar o Top 10!</div>';
+          return;
+        }
+        const medals = ['🥇', '🥈', '🥉'];
+        const rows = items.map((r, i) => {
+          const isMe = cloud.user && r.user === cloud.user.id;
+          return `<tr class="${isMe ? 'me' : ''}">
+            <td class="hud-font" style="font-weight:800;">${medals[i] || `#${i + 1}`}</td>
+            <td style="font-weight:700;color:#fff;">${escapeHtml(r.player_name || 'Jogador')}</td>
+            <td class="hud-font" style="font-weight:800;color:#38bdf8;">${Number(r.score || 0).toLocaleString('pt-PT')}</td>
+            <td>${escapeHtml(r.medal || '—')}</td>
+            <td style="text-transform:uppercase;font-size:11px;color:#94a3b8;">${escapeHtml(r.difficulty || 'normal')}</td>
+          </tr>`;
+        }).join('');
+        content.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Jogador</th><th>Pontuação</th><th>Medalha</th><th>Desafio</th></tr></thead><tbody>${rows}</tbody></table>`;
+      } catch {
+        content.innerHTML = '<div style="text-align:center;padding:24px;color:#cbd5e1;">🟡 <strong>PocketBase offline neste momento.</strong><br/><span style="font-size:12px;color:#94a3b8;">Inicia o stack com <code>docker compose up -d --build</code> (ou PocketBase na porta 8090) para ativar os Rankings Globais.</span></div>';
+      }
+    }
+    function closeLeaderboardModal() {
+      document.getElementById('leaderboard-modal').classList.remove('open');
+      playUiSound('back');
+    }
+
+    document.getElementById('btn-auth').addEventListener('click', openAuthModal);
+    document.getElementById('btn-close-auth').addEventListener('click', closeAuthModal);
+    document.getElementById('btn-cancel-auth').addEventListener('click', closeAuthModal);
+    document.getElementById('auth-modal').addEventListener('click', (e) => { if (e.target.id === 'auth-modal') closeAuthModal(); });
+    document.getElementById('tab-login').addEventListener('click', () => setAuthTab('login'));
+    document.getElementById('tab-register').addEventListener('click', () => setAuthTab('register'));
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('auth-msg');
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-pass').value;
+      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+      msg.textContent = 'A autenticar...';
+      msg.className = 'form-msg';
+
+      try {
+        if (cloud.authMode === 'register') {
+          await pbFetch('/api/collections/users/records', {
+            method: 'POST',
+            body: JSON.stringify({ email, password, passwordConfirm: password, name, library: Array.from(state.myLibrary), favorites: Array.from(state.favorites), hub_settings: { duration: state.duration, challenge: state.challenge } })
+          });
+        }
+        const auth = await pbFetch('/api/collections/users/auth-with-password', {
+          method: 'POST',
+          body: JSON.stringify({ identity: email, password })
+        });
+        cloud.token = auth.token;
+        cloud.user = auth.record;
+        persistCloudAuth();
+        updateAuthButton();
+        await pullAllSavesFromCloud().catch(() => {});
+        closeAuthModal();
+        showToast(`☁️ Bem-vindo, ${cloud.user.name || email.split('@')[0]}!`);
+      } catch (err) {
+        msg.textContent = err.message || 'Falha na autenticação.';
+        msg.className = 'form-msg err';
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      cloud.token = '';
+      cloud.user = null;
+      persistCloudAuth();
+      clearAllGameLocalStorage();
+      state.myLibrary = new Set();
+      saveMyLibrary();
+      state.favorites = new Set();
+      saveFavorites();
+      updateAuthButton();
+      renderAll();
+      openAuthModal(true);
+      showToast('Sessão terminada — inicia sessão para continuar');
+    });
+    document.getElementById('btn-save-profile').addEventListener('click', async () => {
+      if (!cloud.user) return;
+      const newName = document.getElementById('prof-edit-name').value.trim();
+      if (!newName) { showToast('Indica um nome válido.'); return; }
+      try {
+        if (cloud.online) {
+          const updated = await pbFetch(`/api/collections/users/records/${cloud.user.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name: newName })
+          });
+          cloud.user = { ...cloud.user, ...updated };
+        } else {
+          cloud.user.name = newName;
+        }
+        persistCloudAuth();
+        document.getElementById('prof-name').textContent = cloud.user.name;
+        updateAuthButton();
+        showToast(`✓ Nome atualizado para "${cloud.user.name}"!`);
+      } catch (err) {
+        showToast(err.message || 'Erro ao guardar nome.');
+      }
+    });
+    document.getElementById('btn-sync-now').addEventListener('click', () => syncAllToCloud().then(() => loadProfileStats()).catch(() => showToast('PocketBase offline')));
+
+    document.getElementById('btn-close-lb').addEventListener('click', closeLeaderboardModal);
+    document.getElementById('btn-ok-lb').addEventListener('click', closeLeaderboardModal);
+    document.getElementById('leaderboard-modal').addEventListener('click', (e) => { if (e.target.id === 'leaderboard-modal') closeLeaderboardModal(); });
+
+    // Init
+    loadSavedCloudAuth();
+    updateAuthButton();
+    updateControllerHints('keyboard');
+    updateDurationUi();
+    fetchCatalog(false);
+    checkCloudStatus(true);
+    if (!cloud.user) openAuthModal(true);
+  </script>
+</body>
+</html>

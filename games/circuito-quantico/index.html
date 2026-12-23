@@ -1,0 +1,3168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Circuito Quântico — Puzzle Ótico</title>
+<style>
+  :root {
+    --bg-deep: #060913;
+    --bg-panel: rgba(12, 18, 34, 0.92);
+    --bg-card: rgba(18, 28, 52, 0.85);
+    --border: rgba(0, 245, 255, 0.25);
+    --accent: #00f5ff;
+    --accent-2: #ff2fd6;
+    --accent-gold: #ffd84d;
+    --text-main: #e8f4ff;
+    --text-dim: #8aa4c8;
+    --danger: #ff4769;
+    --success: #2ef2a4;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: pointer;
+  }
+
+  /* HUD TOP BAR */
+  #hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    padding: 0 16px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(6, 10, 22, 0.95) 0%, rgba(6, 10, 22, 0.6) 100%);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    gap: 10px;
+  }
+
+  #hud.visible {
+    display: flex;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-pill {
+    background: rgba(16, 26, 48, 0.85);
+    border: 1px solid rgba(0, 245, 255, 0.22);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .hud-pill .lbl {
+    color: var(--text-dim);
+    font-weight: 500;
+    font-size: 12px;
+  }
+
+  .hud-pill .val {
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-pill.gold .val { color: var(--accent-gold); }
+  .hud-pill.cyan .val { color: var(--accent); }
+  .hud-pill.danger { border-color: rgba(255, 71, 105, 0.6); }
+  .hud-pill.danger .val { color: var(--danger); }
+
+  .hud-btn {
+    background: rgba(18, 30, 56, 0.9);
+    border: 1px solid rgba(0, 245, 255, 0.3);
+    color: var(--text-main);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+
+  .hud-btn:hover {
+    background: rgba(0, 245, 255, 0.16);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .hud-btn:active {
+    transform: translateY(0);
+  }
+
+  .hud-btn.hint-btn {
+    border-color: rgba(255, 216, 77, 0.45);
+    color: var(--accent-gold);
+  }
+  .hud-btn.hint-btn:hover {
+    background: rgba(255, 216, 77, 0.16);
+    border-color: var(--accent-gold);
+  }
+
+  /* BOTTOM STATUS BAR */
+  #bottomBar {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 16px;
+    background: rgba(8, 13, 28, 0.82);
+    border: 1px solid rgba(0, 245, 255, 0.18);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-dim);
+    z-index: 15;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #bottomBar.visible { display: flex; }
+  #bottomBar b { color: var(--accent); font-weight: 600; }
+
+  /* OVERLAYS & MODALS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 7, 16, 0.78);
+    backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+
+  .overlay.active {
+    display: flex;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid rgba(0, 245, 255, 0.3);
+    border-radius: 20px;
+    padding: 28px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 40px rgba(0, 245, 255, 0.08);
+    animation: popIn 0.22s ease-out;
+  }
+
+  .panel.wide {
+    max-width: 780px;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .title-logo {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+
+  .title-logo h1 {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #00f5ff 0%, #a56bff 50%, #ff2fd6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 30px rgba(0, 245, 255, 0.25);
+  }
+
+  .title-logo p {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 4px;
+    letter-spacing: 0.6px;
+  }
+
+  .menu-stats {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    background: rgba(16, 26, 48, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .stat-chip.gold { color: var(--accent-gold); border-color: rgba(255, 216, 77, 0.3); }
+  .stat-chip.cyan { color: var(--accent); border-color: rgba(0, 245, 255, 0.3); }
+
+  .section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  .diff-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .diff-btn {
+    background: rgba(18, 28, 52, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 10px 8px;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.16s ease;
+  }
+
+  .diff-btn .d-name {
+    font-size: 14px;
+    font-weight: 700;
+    display: block;
+    color: var(--text-main);
+  }
+  .diff-btn .d-desc {
+    font-size: 11px;
+    display: block;
+    margin-top: 2px;
+    color: var(--text-dim);
+  }
+
+  .diff-btn.active {
+    border-color: var(--accent);
+    background: rgba(0, 245, 255, 0.14);
+    box-shadow: 0 0 18px rgba(0, 245, 255, 0.18);
+  }
+  .diff-btn.active .d-name { color: var(--accent); }
+
+  .btn-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    border: 1px solid rgba(0, 245, 255, 0.35);
+    background: rgba(18, 32, 60, 0.9);
+    color: var(--text-main);
+    border-radius: 12px;
+    padding: 13px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn:hover {
+    background: rgba(0, 245, 255, 0.18);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .btn.primary {
+    background: linear-gradient(135deg, #00c8ff 0%, #0077ff 100%);
+    border-color: #66f0ff;
+    color: #03101f;
+    box-shadow: 0 6px 24px rgba(0, 200, 255, 0.35);
+  }
+  .btn.primary:hover {
+    filter: brightness(1.1);
+  }
+
+  .btn.infinite {
+    background: linear-gradient(135deg, rgba(255, 47, 214, 0.25) 0%, rgba(120, 40, 255, 0.3) 100%);
+    border-color: rgba(255, 47, 214, 0.55);
+    color: #ffd6f8;
+  }
+  .btn.infinite:hover {
+    background: linear-gradient(135deg, rgba(255, 47, 214, 0.4) 0%, rgba(120, 40, 255, 0.45) 100%);
+  }
+
+  .btn.gold {
+    background: rgba(255, 216, 77, 0.12);
+    border-color: rgba(255, 216, 77, 0.45);
+    color: var(--accent-gold);
+  }
+  .btn.gold:hover {
+    background: rgba(255, 216, 77, 0.22);
+  }
+
+  .btn.danger {
+    background: rgba(255, 71, 105, 0.14);
+    border-color: rgba(255, 71, 105, 0.45);
+    color: #ff9ab0;
+  }
+
+  .btn.small {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .panel-header h2 {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  /* CHAPTER TABS & LEVEL GRID */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .tab-btn {
+    background: rgba(16, 25, 46, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 9px 6px;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .tab-btn span {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    margin-top: 2px;
+    opacity: 0.8;
+  }
+
+  .tab-btn.active {
+    background: rgba(0, 245, 255, 0.16);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .level-card {
+    background: rgba(18, 28, 52, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .level-card:hover {
+    border-color: var(--accent);
+    background: rgba(0, 245, 255, 0.12);
+    transform: translateY(-2px);
+  }
+
+  .level-card.completed {
+    border-color: rgba(46, 242, 164, 0.45);
+  }
+
+  .level-card.next-up {
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(0, 245, 255, 0.25);
+  }
+
+  .level-card .l-num {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .level-card .l-medal {
+    font-size: 16px;
+    height: 22px;
+    margin: 2px 0;
+  }
+
+  .level-card .l-meta {
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  /* SHOP GRID */
+  .shop-section {
+    margin-bottom: 18px;
+  }
+
+  .shop-section h3 {
+    font-size: 14px;
+    color: var(--accent-gold);
+    margin-bottom: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .shop-item {
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .shop-item.equipped {
+    border-color: var(--success);
+    box-shadow: 0 0 14px rgba(46, 242, 164, 0.2);
+  }
+
+  .shop-item .si-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .shop-item .si-name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .shop-item .si-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.35;
+  }
+
+  .theme-swatch {
+    display: flex;
+    gap: 4px;
+  }
+  .theme-swatch span {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  /* RECORDS TABLE */
+  .records-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .rec-box {
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+  .rec-box .rb-val { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .rec-box .rb-lbl { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+  .rec-table-wrap {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    margin-bottom: 14px;
+  }
+
+  table.rec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  table.rec-table th, table.rec-table td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  table.rec-table th {
+    background: rgba(10, 16, 32, 0.95);
+    color: var(--text-dim);
+    font-size: 11px;
+    text-transform: uppercase;
+    position: sticky;
+    top: 0;
+  }
+
+  /* RESULT MODAL */
+  .result-medal {
+    font-size: 62px;
+    text-align: center;
+    margin: 4px 0;
+    filter: drop-shadow(0 0 18px rgba(255, 216, 77, 0.45));
+  }
+
+  .result-title {
+    text-align: center;
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .result-sub {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .res-cell {
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .res-cell .rc-lbl { font-size: 12px; color: var(--text-dim); }
+  .res-cell .rc-val { font-size: 16px; font-weight: 800; color: var(--text-main); }
+
+  .controls-hint {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 720px) {
+    .hud-pill { padding: 5px 8px; font-size: 11px; }
+    .hud-btn { padding: 6px 8px; font-size: 11px; }
+    .tabs { grid-template-columns: repeat(2, 1fr); }
+    .level-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .shop-grid { grid-template-columns: 1fr; }
+    .records-summary { grid-template-columns: repeat(2, 1fr); }
+    #bottomBar { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- TOP HUD -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-pill cyan">
+      <span class="lbl" id="hudModeLabel">NÍVEL</span>
+      <span class="val" id="hudLevelVal">1/40</span>
+    </div>
+    <div class="hud-pill" id="hudMovesPill">
+      <span class="lbl">MOVIMENTOS</span>
+      <span class="val" id="hudMovesVal">0 / Par 3</span>
+    </div>
+    <div class="hud-pill">
+      <span class="lbl">RECETORES</span>
+      <span class="val" id="hudRecVal">0/1</span>
+    </div>
+    <div class="hud-pill" id="hudTimePill">
+      <span class="lbl">TEMPO</span>
+      <span class="val" id="hudTimeVal">00:00</span>
+    </div>
+  </div>
+
+  <div class="hud-group">
+    <div class="hud-pill gold">
+      <span>◈</span>
+      <span class="val" id="hudCoinsVal">0</span>
+    </div>
+    <button class="hud-btn hint-btn" id="btnHint" title="Usar Dica (H)">💡 <span id="hudHintsVal">3</span></button>
+    <button class="hud-btn" id="btnReset" title="Reiniciar Nível (R)">↺</button>
+    <button class="hud-btn" id="btnMute" title="Som (M)">🔊</button>
+    <button class="hud-btn" id="btnPause" title="Pausa (ESC / P)">⏸</button>
+  </div>
+</div>
+
+<div id="bottomBar">
+  <span><b>Clique Esq/Dir</b> Girar Espelho</span>
+  <span><b>WASD / Setas</b> Cursor</span>
+  <span><b>Espaço / Enter</b> Girar</span>
+  <span><b>H</b> Dica</span>
+  <span><b>R</b> Reiniciar</span>
+  <span><b>ESC</b> Pausa</span>
+</div>
+
+<!-- MAIN MENU -->
+<div class="overlay active" id="menuOverlay">
+  <div class="panel">
+    <div class="title-logo">
+      <h1>CIRCUITO QUÂNTICO</h1>
+      <p>PUZZLE DE ÓTICA LASER • 40 NÍVEIS + MODO INFINITO</p>
+    </div>
+
+    <div class="menu-stats">
+      <div class="stat-chip cyan" id="menuProgressChip">Níveis: 0/40</div>
+      <div class="stat-chip gold" id="menuCoinsChip">◈ 0 Moedas</div>
+      <div class="stat-chip" id="menuHintsChip">💡 3 Dicas</div>
+    </div>
+
+    <div class="section-label">Dificuldade</div>
+    <div class="diff-row" id="diffSelector">
+      <button class="diff-btn" data-diff="easy">
+        <span class="d-name">Fácil</span>
+        <span class="d-desc">+2 Dicas grátis</span>
+      </button>
+      <button class="diff-btn active" data-diff="normal">
+        <span class="d-name">Normal</span>
+        <span class="d-desc">Experiência padrão</span>
+      </button>
+      <button class="diff-btn" data-diff="hard">
+        <span class="d-name">Difícil</span>
+        <span class="d-desc">Limite de jogadas • 1.6x ◈</span>
+      </button>
+    </div>
+
+    <div class="btn-stack">
+      <button class="btn primary" id="btnPlayContinue">▶ JOGAR NÍVEL 1</button>
+      <div class="btn-row">
+        <button class="btn" id="btnOpenLevels">⊞ 40 Níveis</button>
+        <button class="btn infinite" id="btnPlayInfinite">∞ Modo Infinito</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn gold" id="btnOpenShop">⚗ Laboratório / Loja</button>
+        <button class="btn" id="btnOpenRecords">🏆 Recordes</button>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      Mouse (Clique Esq/Dir) • Teclado (WASD/Setas + Espaço/Q + H/R/P) • Gamepad suportado
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL SELECTOR -->
+<div class="overlay" id="levelsOverlay">
+  <div class="panel wide">
+    <div class="panel-header">
+      <h2>SELECIONAR NÍVEL (40)</h2>
+      <button class="btn small" id="btnCloseLevels">✕ Voltar</button>
+    </div>
+
+    <div class="tabs" id="chapterTabs">
+      <button class="tab-btn active" data-ch="0">Cap. 1<span>Reflexão Básica</span></button>
+      <button class="tab-btn" data-ch="1">Cap. 2<span>Divisão de Feixe</span></button>
+      <button class="tab-btn" data-ch="2">Cap. 3<span>Portais Quânticos</span></button>
+      <button class="tab-btn" data-ch="3">Cap. 4<span>Mestria Quântica</span></button>
+    </div>
+
+    <div class="level-grid" id="levelGrid"></div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--text-dim);">
+      <span id="chapterDescText">Alinhe espelhos 45° para guiar o laser até o recetor.</span>
+      <span>🥇 ≤ Par &nbsp;|&nbsp; 🥈 ≤ Par+3 &nbsp;|&nbsp; 🥉 Concluído</span>
+    </div>
+  </div>
+</div>
+
+<!-- SHOP / LAB -->
+<div class="overlay" id="shopOverlay">
+  <div class="panel wide">
+    <div class="panel-header">
+      <h2>LABORATÓRIO QUÂNTICO</h2>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="stat-chip gold" id="shopCoinsDisplay">◈ 0</span>
+        <button class="btn small" id="btnCloseShop">✕ Voltar</button>
+      </div>
+    </div>
+
+    <div class="shop-section">
+      <h3>💡 DICAS & MELHORIAS ÓTICAS</h3>
+      <div class="shop-grid" id="shopUpgradesGrid"></div>
+    </div>
+
+    <div class="shop-section" style="margin-bottom:0;">
+      <h3>🎨 TEMAS VISUAIS DE LASER & TABULEIRO</h3>
+      <div class="shop-grid" id="shopThemesGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RECORDS -->
+<div class="overlay" id="recordsOverlay">
+  <div class="panel wide">
+    <div class="panel-header">
+      <h2>RECORDES & ESTATÍSTICAS</h2>
+      <button class="btn small" id="btnCloseRecords">✕ Voltar</button>
+    </div>
+
+    <div class="records-summary" id="recordsSummary"></div>
+
+    <div class="rec-table-wrap">
+      <table class="rec-table">
+        <thead>
+          <tr>
+            <th>Nível</th>
+            <th>Capítulo</th>
+            <th>Medalha</th>
+            <th>Melhor Jogadas</th>
+            <th>Par</th>
+            <th>Melhor Tempo</th>
+          </tr>
+        </thead>
+        <tbody id="recordsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PAUSE -->
+<div class="overlay" id="pauseOverlay">
+  <div class="panel" style="max-width:400px;">
+    <div class="panel-header">
+      <h2>PAUSA</h2>
+      <span style="font-size:12px; color:var(--text-dim);" id="pauseLevelInfo">Nível 1</span>
+    </div>
+    <div class="btn-stack">
+      <button class="btn primary" id="btnResume">▶ Continuar</button>
+      <button class="btn" id="btnPauseRestart">↺ Reiniciar Nível</button>
+      <button class="btn gold" id="btnPauseShop">⚗ Laboratório</button>
+      <button class="btn danger" id="btnPauseMenu">⌂ Menu Principal</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT / GAME OVER -->
+<div class="overlay" id="resultOverlay">
+  <div class="panel" style="max-width:460px;">
+    <div class="result-medal" id="resMedal">🥇</div>
+    <div class="result-title" id="resTitle">CIRCUITO COMPLETO!</div>
+    <div class="result-sub" id="resSub">Medalha de Ouro — Eficiência Perfeita!</div>
+
+    <div class="result-grid">
+      <div class="res-cell"><span class="rc-lbl">Movimentos</span><span class="rc-val" id="resMoves">3 / Par 3</span></div>
+      <div class="res-cell"><span class="rc-lbl">Tempo</span><span class="rc-val" id="resTime">00:12</span></div>
+      <div class="res-cell"><span class="rc-lbl">Pontuação</span><span class="rc-val" id="resScore" style="color:var(--accent);">1250</span></div>
+      <div class="res-cell"><span class="rc-lbl">Moedas Ganhas</span><span class="rc-val" id="resCoins" style="color:var(--accent-gold);">+45 ◈</span></div>
+    </div>
+
+    <div class="btn-stack">
+      <button class="btn primary" id="btnResNext">▶ Próximo Nível</button>
+      <div class="btn-row">
+        <button class="btn" id="btnResRetry">↺ Repetir</button>
+        <button class="btn" id="btnResMenu">⌂ Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. CONSTANTS, THEMES & PERSISTENCE
+     ========================================================================= */
+  const STORAGE_KEY = 'circuito_quantico_save_v1';
+
+  // Directions: 0=N, 1=E, 2=S, 3=W
+  const DX = [0, 1, 0, -1];
+  const DY = [-1, 0, 1, 0];
+  // Reflection maps: rot 0 = '/' , rot 1 = '\'
+  const REFLECT_SLASH = [1, 0, 3, 2];
+  const REFLECT_BACK  = [3, 2, 1, 0];
+
+  const CHAPTERS = [
+    { name: 'Reflexão Básica',   desc: 'Gire espelhos 45° para guiar o laser até o recetor quântico.' },
+    { name: 'Divisão de Feixe',  desc: 'Use divisores óticos para alimentar múltiplos recetores simultaneamente.' },
+    { name: 'Portais Quânticos', desc: 'Teletransporte feixes através de portais pareados preservando a direção.' },
+    { name: 'Mestria Quântica',  desc: 'Combine espelhos, divisores, portais e filtros de cor (Ciano, Magenta, Ouro)!' }
+  ];
+
+  const THEMES = {
+    cyan: {
+      id: 'cyan',
+      name: 'Quântico Ciano',
+      desc: 'Laboratório ótico padrão com alto contraste.',
+      cost: 0,
+      bg1: '#050914',
+      bg2: '#0b1529',
+      gridBg: '#0a1224',
+      gridLine: 'rgba(0, 245, 255, 0.14)',
+      boardBorder: '#00f5ff',
+      tileBg: '#101d38',
+      wallFill: '#1a2744',
+      wallStroke: '#385180',
+      beams: { cyan: '#00f5ff', magenta: '#ff2fd6', gold: '#ffd84d' }
+    },
+    neon: {
+      id: 'neon',
+      name: 'Prisma Néon',
+      desc: 'Estética synthwave violeta com lasers hiper-vibrantes.',
+      cost: 100,
+      bg1: '#0d041a',
+      bg2: '#1b0933',
+      gridBg: '#130724',
+      gridLine: 'rgba(255, 47, 214, 0.16)',
+      boardBorder: '#ff2fd6',
+      tileBg: '#1f0e38',
+      wallFill: '#2c154a',
+      wallStroke: '#7338b8',
+      beams: { cyan: '#28f7ff', magenta: '#ff38b8', gold: '#ffe047' }
+    },
+    emerald: {
+      id: 'emerald',
+      name: 'Esmeralda Ótica',
+      desc: 'Matriz esmeralda de precisão cirúrgica.',
+      cost: 180,
+      bg1: '#03120c',
+      bg2: '#072419',
+      gridBg: '#061c14',
+      gridLine: 'rgba(46, 242, 164, 0.16)',
+      boardBorder: '#2ef2a4',
+      tileBg: '#0c2b20',
+      wallFill: '#143d2d',
+      wallStroke: '#2d7d5e',
+      beams: { cyan: '#3affb8', magenta: '#ff4fd8', gold: '#ffe259' }
+    },
+    stellar: {
+      id: 'stellar',
+      name: 'Ouro Estelar',
+      desc: 'Obsidiana real com conduítes dourados de alta energia.',
+      cost: 280,
+      bg1: '#0e0b05',
+      bg2: '#1e1608',
+      gridBg: '#161107',
+      gridLine: 'rgba(255, 216, 77, 0.16)',
+      boardBorder: '#ffd84d',
+      tileBg: '#261d0c',
+      wallFill: '#382a12',
+      wallStroke: '#8f6b24',
+      beams: { cyan: '#5ceeff', magenta: '#ff52c8', gold: '#ffdd44' }
+    }
+  };
+
+  function defaultSave() {
+    return {
+      coins: 40,
+      hints: 3,
+      difficulty: 'normal',
+      theme: 'cyan',
+      unlockedThemes: ['cyan'],
+      upgrades: {
+        coinMult: 0,   // 0..3 (+15%, +30%, +50%)
+        infTime: 0,    // 0..3 (+5s, +10s, +15s)
+        freeHint: 0    // 0..3 (+1 free hint per level on hard/normal)
+      },
+      levels: {}, // { [lvlIdx]: { medal: 'gold'|'silver'|'bronze', bestMoves, bestTime } }
+      infiniteBestStreak: 0,
+      infiniteBestScore: 0,
+      muted: false
+    };
+  }
+
+  let save = loadSave();
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      const def = defaultSave();
+      return {
+        ...def,
+        ...parsed,
+        upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
+        levels: parsed.levels || {},
+        unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : ['cyan']
+      };
+    } catch (e) {
+      return defaultSave();
+    }
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch (e) {
+      // ignore storage quota / privacy mode errors
+    }
+  }
+
+  /* =========================================================================
+     2. PROCEDURAL WEB AUDIO ENGINE
+     ========================================================================= */
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = !!save.muted;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') {
+          try { this.ctx.resume(); } catch (e) {}
+        }
+        return;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      } catch (e) {
+        this.ctx = null;
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      save.muted = this.muted;
+      persistSave();
+      updateMuteBtn();
+    }
+
+    playTone(freq, type, dur, vol = 0.12, slideTo = null, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      try {
+        const t0 = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      } catch (e) {}
+    }
+
+    playNoiseClick(dur = 0.04, vol = 0.08, filterFreq = 2600) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      try {
+        const sr = this.ctx.sampleRate;
+        const len = Math.max(1, Math.floor(sr * dur));
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = filterFreq;
+        filter.Q.value = 2.0;
+        const gain = this.ctx.createGain();
+        gain.gain.value = vol;
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start();
+      } catch (e) {}
+    }
+
+    playRotate() {
+      this.playNoiseClick(0.045, 0.1, 3200);
+      this.playTone(980, 'triangle', 0.07, 0.08, 1380);
+    }
+
+    playReceiverLock(count = 1) {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+      const f = notes[Math.min(notes.length - 1, Math.max(0, count - 1))];
+      this.playTone(f, 'sine', 0.32, 0.12);
+      this.playTone(f * 1.5, 'triangle', 0.28, 0.06, null, 0.03);
+    }
+
+    playPortalWarp() {
+      this.playTone(360, 'sine', 0.18, 0.07, 880);
+      this.playTone(720, 'triangle', 0.16, 0.04, 1440, 0.04);
+    }
+
+    playVictory() {
+      const chord = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+      chord.forEach((f, i) => {
+        this.playTone(f, 'sine', 0.55, 0.11, null, i * 0.065);
+        this.playTone(f * 0.5, 'triangle', 0.45, 0.05, null, i * 0.065);
+      });
+    }
+
+    playDefeat() {
+      this.playTone(310, 'sawtooth', 0.25, 0.09, 210, 0);
+      this.playTone(210, 'sawtooth', 0.38, 0.09, 110, 0.18);
+    }
+
+    playHint() {
+      this.playTone(880, 'sine', 0.18, 0.1, 1320);
+      this.playTone(1320, 'sine', 0.22, 0.08, 1760, 0.09);
+    }
+
+    playClick() {
+      this.playTone(620, 'sine', 0.045, 0.06, 760);
+    }
+
+    playBuy() {
+      this.playTone(660, 'triangle', 0.12, 0.1, 880, 0);
+      this.playTone(990, 'sine', 0.22, 0.1, 1320, 0.09);
+    }
+  }
+
+  const audio = new AudioEngine();
+
+  /* =========================================================================
+     3. SEEDED PRNG & OPTICAL RAYCASTER ENGINE
+     ========================================================================= */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function simulateOptics(grid, W, H) {
+    // Returns { segments: [{x1,y1,x2,y2,color,dir}], litReceivers: Set("x,y"), totalReceivers, activePortals: Set(pairId), hitTiles: Set("x,y"), beamCells: Set("x,y"), bounces: [{x,y,color}] }
+    const segments = [];
+    const litReceivers = new Set();
+    const activePortals = new Set();
+    const hitTiles = new Set();
+    const beamCells = new Set();
+    const bounces = [];
+    const portalsByPair = {};
+    let totalReceivers = 0;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const t = grid[y][x];
+        if (!t) continue;
+        if (t.type === 'receiver') totalReceivers++;
+        if (t.type === 'portal') {
+          if (!portalsByPair[t.pairId]) portalsByPair[t.pairId] = [];
+          portalsByPair[t.pairId].push({ x, y });
+        }
+      }
+    }
+
+    const queue = [];
+    const visitedStates = new Set();
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const t = grid[y][x];
+        if (t && t.type === 'emitter') {
+          queue.push({ x, y, dir: t.dir, color: t.color || 'cyan' });
+        }
+      }
+    }
+
+    let safety = 0;
+    while (queue.length > 0 && safety < 600) {
+      safety++;
+      const ray = queue.shift();
+      let cx = ray.x;
+      let cy = ray.y;
+      let dir = ray.dir;
+      let color = ray.color;
+
+      const stateKey = `${cx},${cy},${dir},${color}`;
+      if (visitedStates.has(stateKey)) continue;
+      visitedStates.add(stateKey);
+
+      const segStartX = cx;
+      const segStartY = cy;
+
+      let steps = 0;
+      while (steps < 40) {
+        steps++;
+        const nx = cx + DX[dir];
+        const ny = cy + DY[dir];
+
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H) {
+          // Exits board edge
+          segments.push({
+            x1: segStartX, y1: segStartY,
+            x2: cx + DX[dir] * 0.52, y2: cy + DY[dir] * 0.52,
+            color, dir
+          });
+          break;
+        }
+
+        cx = nx;
+        cy = ny;
+        beamCells.add(`${cx},${cy}`);
+        const tile = grid[cy][cx];
+
+        if (!tile) {
+          continue;
+        }
+
+        hitTiles.add(`${cx},${cy}`);
+
+        if (tile.type === 'wall' || tile.type === 'emitter') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          bounces.push({ x: cx, y: cy, color });
+          break;
+        }
+
+        if (tile.type === 'receiver') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          if (tile.color === 'any' || tile.color === color) {
+            litReceivers.add(`${cx},${cy}`);
+          }
+          bounces.push({ x: cx, y: cy, color });
+          break;
+        }
+
+        if (tile.type === 'mirror') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          bounces.push({ x: cx, y: cy, color });
+          const ndir = (tile.rot % 2 === 0) ? REFLECT_SLASH[dir] : REFLECT_BACK[dir];
+          queue.push({ x: cx, y: cy, dir: ndir, color });
+          break;
+        }
+
+        if (tile.type === 'splitter') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          bounces.push({ x: cx, y: cy, color });
+          const ndir = (tile.rot % 2 === 0) ? REFLECT_SLASH[dir] : REFLECT_BACK[dir];
+          queue.push({ x: cx, y: cy, dir: ndir, color });
+          queue.push({ x: cx, y: cy, dir: dir, color });
+          break;
+        }
+
+        if (tile.type === 'filter') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          bounces.push({ x: cx, y: cy, color: tile.color });
+          queue.push({ x: cx, y: cy, dir: dir, color: tile.color });
+          break;
+        }
+
+        if (tile.type === 'portal') {
+          segments.push({ x1: segStartX, y1: segStartY, x2: cx, y2: cy, color, dir });
+          activePortals.add(tile.pairId);
+          bounces.push({ x: cx, y: cy, color });
+          const pair = portalsByPair[tile.pairId];
+          if (pair && pair.length === 2) {
+            const exit = (pair[0].x === cx && pair[0].y === cy) ? pair[1] : pair[0];
+            queue.push({ x: exit.x, y: exit.y, dir: dir, color });
+          }
+          break;
+        }
+      }
+    }
+
+    return {
+      segments,
+      litReceivers,
+      totalReceivers,
+      allLit: totalReceivers > 0 && litReceivers.size === totalReceivers,
+      activePortals,
+      hitTiles,
+      beamCells,
+      bounces
+    };
+  }
+
+  /* =========================================================================
+     4. CONSTRUCTIVE GUARANTEED-SOLVABLE LEVEL GENERATOR (40 LEVELS + INFINITE)
+     ========================================================================= */
+  function createEmptyGrid(W, H) {
+    return Array.from({ length: H }, () => Array(W).fill(null));
+  }
+
+  function cloneGrid(grid) {
+    return grid.map(row => row.map(cell => cell ? { ...cell } : null));
+  }
+
+  function buildConstructedLevel(cfg, baseSeed) {
+    const { W, H, turns, splitters, portals, filters, walls, decoys, scrambleMin, scrambleMax } = cfg;
+
+    for (let attempt = 0; attempt < 160; attempt++) {
+      const rand = mulberry32(baseSeed + attempt * 7919);
+      const grid = createEmptyGrid(W, H);
+
+      // Pick emitter on an edge (not corner)
+      const side = Math.floor(rand() * 4); // 0=top, 1=right, 2=bottom, 3=left
+      let ex, ey, edir;
+      if (side === 0) { ex = 1 + Math.floor(rand() * (W - 2)); ey = 0; edir = 2; }
+      else if (side === 1) { ex = W - 1; ey = 1 + Math.floor(rand() * (H - 2)); edir = 3; }
+      else if (side === 2) { ex = 1 + Math.floor(rand() * (W - 2)); ey = H - 1; edir = 0; }
+      else { ex = 0; ey = 1 + Math.floor(rand() * (H - 2)); edir = 1; }
+
+      grid[ey][ex] = { type: 'emitter', dir: edir, color: 'cyan' };
+
+      let remSplitters = splitters;
+      let remPortals = portals;
+      let remFilters = filters;
+      let nextPairId = 0;
+
+      const filterPalette = ['magenta', 'gold', 'cyan'];
+      const tips = [{ x: ex, y: ey, dir: edir, color: 'cyan', turnsLeft: turns }];
+      const placedReceivers = [];
+      let failed = false;
+
+      let guard = 0;
+      while (tips.length > 0 && guard < 40) {
+        guard++;
+        const tip = tips.shift();
+
+        // Find available cells along ray
+        const lineCells = [];
+        let cx = tip.x;
+        let cy = tip.y;
+        for (let step = 1; step <= Math.max(W, H); step++) {
+          cx += DX[tip.dir];
+          cy += DY[tip.dir];
+          if (cx < 0 || cx >= W || cy < 0 || cy >= H) break;
+          if (grid[cy][cx] !== null) break;
+          lineCells.push({ x: cx, y: cy, step });
+        }
+
+        if (lineCells.length === 0) {
+          failed = true;
+          break;
+        }
+
+        // Helper: can turn from (px, py) into ndir?
+        const canMove = (px, py, d) => {
+          const nx = px + DX[d];
+          const ny = py + DY[d];
+          return nx >= 0 && nx < W && ny >= 0 && ny < H && grid[ny][nx] === null;
+        };
+
+        // Decide action: Portal, Splitter, Turn (Mirror), or Receiver
+        let acted = false;
+
+        // Try Portal
+        if (!acted && remPortals > 0 && lineCells.length >= 1) {
+          const pickIdx = Math.floor(rand() * Math.min(lineCells.length, 4));
+          const entry = lineCells[pickIdx];
+          // Find a distant free exit cell with space ahead in tip.dir
+          const candidates = [];
+          for (let py = 0; py < H; py++) {
+            for (let px = 0; px < W; px++) {
+              if (grid[py][px] !== null) continue;
+              if (px === entry.x && py === entry.y) continue;
+              if (Math.abs(px - entry.x) + Math.abs(py - entry.y) < 3) continue;
+              if (canMove(px, py, tip.dir)) candidates.push({ x: px, y: py });
+            }
+          }
+          if (candidates.length > 0) {
+            const exit = candidates[Math.floor(rand() * candidates.length)];
+            const pid = nextPairId++;
+            grid[entry.y][entry.x] = { type: 'portal', pairId: pid };
+            grid[exit.y][exit.x] = { type: 'portal', pairId: pid };
+            remPortals--;
+            tips.push({ x: exit.x, y: exit.y, dir: tip.dir, color: tip.color, turnsLeft: Math.max(1, tip.turnsLeft) });
+            acted = true;
+          }
+        }
+
+        // Try Splitter
+        if (!acted && remSplitters > 0 && lineCells.length >= 2) {
+          // Need a cell that is NOT the last cell in lineCells (so straight beam can continue) AND can turn
+          const validSplits = [];
+          for (let i = 0; i < lineCells.length - 1; i++) {
+            const c = lineCells[i];
+            const dLeft = (tip.dir + 3) % 4;
+            const dRight = (tip.dir + 1) % 4;
+            const dirs = [];
+            if (canMove(c.x, c.y, dLeft)) dirs.push(dLeft);
+            if (canMove(c.x, c.y, dRight)) dirs.push(dRight);
+            if (dirs.length > 0) validSplits.push({ c, dirs });
+          }
+          if (validSplits.length > 0) {
+            const pick = validSplits[Math.floor(rand() * validSplits.length)];
+            const turnDir = pick.dirs[Math.floor(rand() * pick.dirs.length)];
+            const rot = (REFLECT_SLASH[tip.dir] === turnDir) ? 0 : 1;
+            grid[pick.c.y][pick.c.x] = { type: 'splitter', rot, solutionRot: rot, visualAngle: rot * 90 };
+            remSplitters--;
+            const subTurns = Math.max(1, Math.floor(tip.turnsLeft * 0.65));
+            tips.push({ x: pick.c.x, y: pick.c.y, dir: tip.dir, color: tip.color, turnsLeft: subTurns });
+            tips.push({ x: pick.c.x, y: pick.c.y, dir: turnDir, color: tip.color, turnsLeft: subTurns });
+            acted = true;
+          }
+        }
+
+        // Try Mirror Turn
+        if (!acted && tip.turnsLeft > 0) {
+          const validTurns = [];
+          for (let i = 0; i < lineCells.length; i++) {
+            const c = lineCells[i];
+            const dLeft = (tip.dir + 3) % 4;
+            const dRight = (tip.dir + 1) % 4;
+            const dirs = [];
+            if (canMove(c.x, c.y, dLeft)) dirs.push(dLeft);
+            if (canMove(c.x, c.y, dRight)) dirs.push(dRight);
+            if (dirs.length > 0) validTurns.push({ c, dirs });
+          }
+          if (validTurns.length > 0) {
+            const pick = validTurns[Math.floor(rand() * validTurns.length)];
+            const turnDir = pick.dirs[Math.floor(rand() * pick.dirs.length)];
+            const rot = (REFLECT_SLASH[tip.dir] === turnDir) ? 0 : 1;
+            grid[pick.c.y][pick.c.x] = { type: 'mirror', rot, solutionRot: rot, visualAngle: rot * 90 };
+            tips.push({ x: pick.c.x, y: pick.c.y, dir: turnDir, color: tip.color, turnsLeft: tip.turnsLeft - 1 });
+            acted = true;
+          }
+        }
+
+        // Place Receiver (optionally preceded by a Color Filter!)
+        if (!acted) {
+          const recIdx = lineCells.length - 1 - Math.floor(rand() * Math.min(2, lineCells.length));
+          const recCell = lineCells[Math.max(0, recIdx)];
+          let finalColor = tip.color;
+
+          if (remFilters > 0 && recIdx >= 1) {
+            const fCell = lineCells[Math.floor(rand() * recIdx)];
+            const newColor = filterPalette[(placedReceivers.length) % 2]; // alternate magenta / gold
+            grid[fCell.y][fCell.x] = { type: 'filter', color: newColor };
+            finalColor = newColor;
+            remFilters--;
+          }
+
+          grid[recCell.y][recCell.x] = { type: 'receiver', color: finalColor };
+          placedReceivers.push({ x: recCell.x, y: recCell.y, color: finalColor });
+        }
+      }
+
+      if (failed) continue;
+      if (remSplitters > 0 || remPortals > 0 || remFilters > 0) continue;
+      if (placedReceivers.length < 1 + splitters) continue;
+
+      // Verify solved state with REAL raycaster!
+      const simSolved = simulateOptics(grid, W, H);
+      if (!simSolved.allLit) continue;
+      if (portals > 0 && simSolved.activePortals.size < portals) continue;
+
+      // Add Walls on empty cells outside beamCells
+      const freeCells = [];
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (grid[y][x] === null && !simSolved.beamCells.has(`${x},${y}`)) {
+            freeCells.push({ x, y });
+          }
+        }
+      }
+      // Shuffle freeCells
+      for (let i = freeCells.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [freeCells[i], freeCells[j]] = [freeCells[j], freeCells[i]];
+      }
+
+      let wPlaced = 0;
+      while (wPlaced < walls && freeCells.length > 0) {
+        const c = freeCells.pop();
+        grid[c.y][c.x] = { type: 'wall' };
+        wPlaced++;
+      }
+
+      // Add Decoy mirrors on remaining free cells outside beamCells
+      let dPlaced = 0;
+      while (dPlaced < decoys && freeCells.length > 0) {
+        const c = freeCells.pop();
+        const r = Math.floor(rand() * 2);
+        grid[c.y][c.x] = { type: 'mirror', rot: r, solutionRot: r, visualAngle: r * 90, isDecoy: true };
+        dPlaced++;
+      }
+
+      // Re-verify solved state
+      const simSolved2 = simulateOptics(grid, W, H);
+      if (!simSolved2.allLit) continue;
+
+      // Collect active rotatable tiles (mirrors & splitters hit by solved beam)
+      const activeRotatables = [];
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const t = grid[y][x];
+          if (t && (t.type === 'mirror' || t.type === 'splitter') && simSolved2.hitTiles.has(`${x},${y}`)) {
+            activeRotatables.push(t);
+          }
+        }
+      }
+
+      if (activeRotatables.length < Math.min(2, scrambleMin)) continue;
+
+      // Scramble k active rotatables
+      for (let i = activeRotatables.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [activeRotatables[i], activeRotatables[j]] = [activeRotatables[j], activeRotatables[i]];
+      }
+
+      const kMin = Math.min(scrambleMin, activeRotatables.length);
+      const kMax = Math.min(scrambleMax, activeRotatables.length);
+      const k = kMin + Math.floor(rand() * (kMax - kMin + 1));
+
+      for (let i = 0; i < k; i++) {
+        activeRotatables[i].rot = 1 - activeRotatables[i].rot;
+        activeRotatables[i].visualAngle = activeRotatables[i].rot * 90;
+      }
+
+      // Verify scrambled state is NOT already solved!
+      const simScrambled = simulateOptics(grid, W, H);
+      if (simScrambled.allLit) continue;
+
+      return {
+        W, H,
+        grid,
+        parMoves: k
+      };
+    }
+
+    // Fallback ultra-clean guaranteed level (should never be hit, safety net)
+    const grid = createEmptyGrid(6, 5);
+    grid[2][0] = { type: 'emitter', dir: 1, color: 'cyan' };
+    grid[2][3] = { type: 'mirror', rot: 0, solutionRot: 1, visualAngle: 0 };
+    grid[4][3] = { type: 'mirror', rot: 1, solutionRot: 0, visualAngle: 90 };
+    grid[4][5] = { type: 'receiver', color: 'cyan' };
+    return { W: 6, H: 5, grid, parMoves: 2 };
+  }
+
+  function getLevelConfig(levelIndex) {
+    // levelIndex: 0..39
+    const ch = Math.floor(levelIndex / 10); // 0..3
+    const sub = levelIndex % 10; // 0..9
+
+    if (ch === 0) {
+      // Chapter 1: Reflexão Básica (1-10)
+      return {
+        W: sub < 4 ? 6 : 7,
+        H: sub < 5 ? 5 : 6,
+        turns: 2 + Math.floor(sub / 2),
+        splitters: 0,
+        portals: 0,
+        filters: 0,
+        walls: Math.min(4, Math.floor(sub / 2)),
+        decoys: sub < 3 ? 0 : Math.min(2, Math.floor((sub - 1) / 3)),
+        scrambleMin: Math.min(2 + Math.floor(sub / 3), 4),
+        scrambleMax: Math.min(3 + Math.floor(sub / 2), 6)
+      };
+    } else if (ch === 1) {
+      // Chapter 2: Divisão de Feixe (11-20)
+      return {
+        W: sub < 5 ? 7 : 8,
+        H: 6,
+        turns: 3 + Math.floor(sub / 3),
+        splitters: sub < 6 ? 1 : 2,
+        portals: 0,
+        filters: 0,
+        walls: 2 + Math.floor(sub / 3),
+        decoys: 1 + Math.floor(sub / 4),
+        scrambleMin: 3 + Math.floor(sub / 4),
+        scrambleMax: 5 + Math.floor(sub / 3)
+      };
+    } else if (ch === 2) {
+      // Chapter 3: Portais Quânticos (21-30)
+      return {
+        W: sub < 5 ? 8 : 9,
+        H: sub < 5 ? 6 : 7,
+        turns: 3 + Math.floor(sub / 3),
+        splitters: sub < 4 ? 0 : 1,
+        portals: sub < 6 ? 1 : 2,
+        filters: 0,
+        walls: 3 + Math.floor(sub / 3),
+        decoys: 1 + Math.floor(sub / 3),
+        scrambleMin: 3 + Math.floor(sub / 3),
+        scrambleMax: 6 + Math.floor(sub / 3)
+      };
+    } else {
+      // Chapter 4: Mestria Quântica (31-40)
+      return {
+        W: sub < 5 ? 8 : 9,
+        H: 7,
+        turns: 4 + Math.floor(sub / 3),
+        splitters: 1,
+        portals: sub < 5 ? 1 : 2,
+        filters: sub < 5 ? 1 : 2,
+        walls: 3 + Math.floor(sub / 3),
+        decoys: 2,
+        scrambleMin: 4 + Math.floor(sub / 3),
+        scrambleMax: 7 + Math.floor(sub / 3)
+      };
+    }
+  }
+
+  // Pre-build & cache all 40 levels deterministically
+  const LEVELS_40 = [];
+  for (let i = 0; i < 40; i++) {
+    const cfg = getLevelConfig(i);
+    const seed = 104729 + i * 31337;
+    LEVELS_40.push(buildConstructedLevel(cfg, seed));
+  }
+
+  /* =========================================================================
+     5. GAME STATE & PARTICLES
+     ========================================================================= */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const state = {
+    screen: 'menu', // 'menu' | 'playing' | 'paused' | 'result'
+    mode: 'campaign', // 'campaign' | 'infinite'
+    levelIdx: 0,
+    infiniteStreak: 0,
+    infiniteScore: 0,
+    infiniteTimeLeft: 60,
+    W: 6,
+    H: 5,
+    grid: [],
+    initialGrid: [],
+    parMoves: 3,
+    moveLimit: null,
+    moves: 0,
+    elapsed: 0,
+    freeHintsLeft: 0,
+    sim: null,
+    prevLitCount: 0,
+    prevPortalCount: 0,
+    cursor: { x: 0, y: 0, active: false },
+    hover: { x: -1, y: -1 },
+    hintCell: null, // { x, y, timer }
+    winTimer: 0,
+    won: false,
+    failed: false,
+    shake: 0,
+    boardRect: { x: 0, y: 0, size: 60, w: 360, h: 300 },
+    particles: [],
+    popups: [],
+    bgTime: 0
+  };
+
+  function spawnParticles(wx, wy, color, count = 12, speed = 110) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      state.particles.push({
+        x: wx, y: wy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.45,
+        maxLife: 0.8,
+        size: 1.8 + Math.random() * 2.8,
+        color
+      });
+    }
+  }
+
+  function spawnPopup(wx, wy, text, color = '#00f5ff', size = 18) {
+    state.popups.push({
+      x: wx, y: wy,
+      vy: -48,
+      text, color, size,
+      life: 1.35,
+      maxLife: 1.35
+    });
+  }
+
+  function cellToScreen(cx, cy) {
+    const { x, y, size } = state.boardRect;
+    return {
+      x: x + (cx + 0.5) * size,
+      y: y + (cy + 0.5) * size
+    };
+  }
+
+  function screenToCell(sx, sy) {
+    const { x, y, size } = state.boardRect;
+    const cx = Math.floor((sx - x) / size);
+    const cy = Math.floor((sy - y) / size);
+    if (cx >= 0 && cx < state.W && cy >= 0 && cy < state.H) {
+      return { x: cx, y: cy };
+    }
+    return null;
+  }
+
+  function computeBoardLayout() {
+    const topPad = 76;
+    const botPad = 48;
+    const sidePad = 24;
+    const availW = Math.max(200, viewW - sidePad * 2);
+    const availH = Math.max(200, viewH - topPad - botPad);
+    const size = Math.floor(Math.min(availW / state.W, availH / state.H, 86));
+    const bw = size * state.W;
+    const bh = size * state.H;
+    state.boardRect = {
+      x: Math.floor((viewW - bw) / 2),
+      y: Math.floor(topPad + (availH - bh) / 2),
+      size,
+      w: bw,
+      h: bh
+    };
+  }
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    computeBoardLayout();
+  }
+  window.addEventListener('resize', resize);
+
+  /* =========================================================================
+     6. GAME FLOW: LOAD LEVEL, ROTATE, HINT, WIN / FAIL
+     ========================================================================= */
+  function startCampaignLevel(idx) {
+    const clamped = Math.max(0, Math.min(39, idx));
+    const lvl = LEVELS_40[clamped];
+    state.mode = 'campaign';
+    state.levelIdx = clamped;
+    setupGrid(lvl);
+  }
+
+  function startInfiniteRun() {
+    state.mode = 'infinite';
+    state.infiniteStreak = 0;
+    state.infiniteScore = 0;
+    state.infiniteTimeLeft = 65 + save.upgrades.infTime * 10;
+    loadNextInfiniteLevel();
+  }
+
+  function loadNextInfiniteLevel() {
+    const s = state.infiniteStreak;
+    const cfg = {
+      W: Math.min(9, 6 + Math.floor(s / 3)),
+      H: Math.min(7, 5 + Math.floor(s / 4)),
+      turns: Math.min(6, 2 + Math.floor(s / 2)),
+      splitters: s >= 2 ? (s >= 7 ? 2 : 1) : 0,
+      portals: s >= 4 ? (s >= 10 ? 2 : 1) : 0,
+      filters: s >= 6 ? (s >= 11 ? 2 : 1) : 0,
+      walls: Math.min(5, 1 + Math.floor(s / 2)),
+      decoys: Math.min(3, Math.floor(s / 3)),
+      scrambleMin: Math.min(6, 2 + Math.floor(s / 3)),
+      scrambleMax: Math.min(8, 4 + Math.floor(s / 2))
+    };
+    const seed = (Date.now() ^ (s * 99991)) >>> 0;
+    const lvl = buildConstructedLevel(cfg, seed);
+    setupGrid(lvl);
+  }
+
+  function setupGrid(lvl) {
+    state.W = lvl.W;
+    state.H = lvl.H;
+    state.grid = cloneGrid(lvl.grid);
+    state.initialGrid = cloneGrid(lvl.grid);
+    state.parMoves = lvl.parMoves;
+    state.moveLimit = (save.difficulty === 'hard') ? (lvl.parMoves + 3) : null;
+    state.moves = 0;
+    state.elapsed = 0;
+    state.freeHintsLeft = (save.difficulty === 'easy' ? 2 : 0) + save.upgrades.freeHint;
+    state.won = false;
+    state.failed = false;
+    state.winTimer = 0;
+    state.hintCell = null;
+    state.particles = [];
+    state.popups = [];
+    state.cursor = { x: Math.floor(lvl.W / 2), y: Math.floor(lvl.H / 2), active: false };
+
+    computeBoardLayout();
+    recalcOptics(true);
+    state.screen = 'playing';
+    hideAllOverlays();
+    showHUD(true);
+    updateHUD();
+  }
+
+  function resetCurrentLevel() {
+    if (state.screen !== 'playing' && state.screen !== 'paused') return;
+    audio.playClick();
+    state.grid = cloneGrid(state.initialGrid);
+    state.moves = 0;
+    state.won = false;
+    state.failed = false;
+    state.winTimer = 0;
+    state.hintCell = null;
+    recalcOptics(true);
+    state.screen = 'playing';
+    hideAllOverlays();
+    showHUD(true);
+    updateHUD();
+  }
+
+  function recalcOptics(silent = false) {
+    const sim = simulateOptics(state.grid, state.W, state.H);
+    state.sim = sim;
+
+    if (!silent) {
+      if (sim.litReceivers.size > state.prevLitCount) {
+        audio.playReceiverLock(sim.litReceivers.size);
+        // Burst on newly lit receivers
+        sim.litReceivers.forEach(key => {
+          const [rx, ry] = key.split(',').map(Number);
+          const pos = cellToScreen(rx, ry);
+          const t = state.grid[ry][rx];
+          const theme = THEMES[save.theme] || THEMES.cyan;
+          const col = theme.beams[t.color] || theme.beams.cyan;
+          spawnParticles(pos.x, pos.y, col, 16, 130);
+        });
+      }
+      if (sim.activePortals.size > state.prevPortalCount) {
+        audio.playPortalWarp();
+      }
+    }
+
+    state.prevLitCount = sim.litReceivers.size;
+    state.prevPortalCount = sim.activePortals.size;
+
+    if (!silent && sim.allLit && !state.won) {
+      triggerWin();
+    } else if (!silent && !sim.allLit && state.moveLimit !== null && state.moves >= state.moveLimit && !state.failed) {
+      triggerFail('LIMITE DE MOVIMENTOS ATINGIDO!');
+    }
+
+    updateHUD();
+  }
+
+  function rotateTileAt(cx, cy, dirSign = 1) {
+    if (state.screen !== 'playing' || state.won || state.failed) return;
+    if (cx < 0 || cx >= state.W || cy < 0 || cy >= state.H) return;
+    const tile = state.grid[cy][cx];
+    if (!tile || (tile.type !== 'mirror' && tile.type !== 'splitter')) return;
+
+    tile.rot = (tile.rot + 1) % 2;
+    tile.targetAngle = (tile.targetAngle !== undefined ? tile.targetAngle : tile.visualAngle) + dirSign * 90;
+    state.moves++;
+
+    if (state.hintCell && state.hintCell.x === cx && state.hintCell.y === cy) {
+      state.hintCell = null;
+    }
+
+    audio.playRotate();
+    const pos = cellToScreen(cx, cy);
+    const theme = THEMES[save.theme] || THEMES.cyan;
+    spawnParticles(pos.x, pos.y, theme.boardBorder, 8, 95);
+
+    recalcOptics(false);
+  }
+
+  function useHint() {
+    if (state.screen !== 'playing' || state.won || state.failed) return;
+    const totalAvail = state.freeHintsLeft + save.hints;
+    if (totalAvail <= 0) {
+      const mid = cellToScreen(Math.floor(state.W / 2), Math.floor(state.H / 2));
+      spawnPopup(mid.x, mid.y, 'SEM DICAS! VISITE A LOJA', '#ff4769', 16);
+      audio.playDefeat();
+      return;
+    }
+
+    // Find a mirror/splitter whose rot !== solutionRot
+    const wrong = [];
+    for (let y = 0; y < state.H; y++) {
+      for (let x = 0; x < state.W; x++) {
+        const t = state.grid[y][x];
+        if (t && (t.type === 'mirror' || t.type === 'splitter') && t.rot !== t.solutionRot) {
+          wrong.push({ x, y });
+        }
+      }
+    }
+
+    if (wrong.length === 0) {
+      const mid = cellToScreen(Math.floor(state.W / 2), Math.floor(state.H / 2));
+      spawnPopup(mid.x, mid.y, 'TODOS ALINHADOS!', '#2ef2a4', 16);
+      return;
+    }
+
+    if (state.freeHintsLeft > 0) {
+      state.freeHintsLeft--;
+    } else {
+      save.hints = Math.max(0, save.hints - 1);
+      persistSave();
+    }
+
+    const pick = wrong[0];
+    state.hintCell = { x: pick.x, y: pick.y, timer: 4.5 };
+    audio.playHint();
+    const pos = cellToScreen(pick.x, pick.y);
+    spawnParticles(pos.x, pos.y, '#ffd84d', 18, 120);
+    spawnPopup(pos.x, pos.y - 16, 'GIRE ESTE!', '#ffd84d', 15);
+    updateHUD();
+  }
+
+  function triggerWin() {
+    state.won = true;
+    state.winTimer = 0.95;
+    state.shake = 7;
+    audio.playVictory();
+
+    const midX = state.boardRect.x + state.boardRect.w / 2;
+    const midY = state.boardRect.y + state.boardRect.h / 2;
+    spawnPopup(midX, midY - 10, 'CIRCUITO COMPLETO!', '#2ef2a4', 26);
+
+    for (let y = 0; y < state.H; y++) {
+      for (let x = 0; x < state.W; x++) {
+        const t = state.grid[y][x];
+        if (t && t.type === 'receiver') {
+          const p = cellToScreen(x, y);
+          spawnParticles(p.x, p.y, '#ffd84d', 26, 200);
+          spawnParticles(p.x, p.y, '#00f5ff', 18, 160);
+        }
+      }
+    }
+  }
+
+  function finalizeWinModal() {
+    const diffMult = save.difficulty === 'hard' ? 1.6 : (save.difficulty === 'normal' ? 1.25 : 1.0);
+    const upgMult = [1.0, 1.15, 1.30, 1.50][save.upgrades.coinMult] || 1.0;
+
+    let medal = 'bronze';
+    let medalIcon = '🥉';
+    let medalText = 'Medalha de Bronze — Circuito Estabilizado!';
+    let baseCoins = 18;
+
+    if (state.moves <= state.parMoves) {
+      medal = 'gold';
+      medalIcon = '🥇';
+      medalText = 'Medalha de Ouro — Eficiência Perfeita!';
+      baseCoins = 38;
+    } else if (state.moves <= state.parMoves + 3) {
+      medal = 'silver';
+      medalIcon = '🥈';
+      medalText = 'Medalha de Prata — Ótimo Alinhamento!';
+      baseCoins = 26;
+    }
+
+    const score = Math.max(100, Math.round((1000 + (state.parMoves * 120) - (state.moves - state.parMoves) * 80 - Math.floor(state.elapsed * 4)) * diffMult));
+
+    if (state.mode === 'infinite') {
+      state.infiniteStreak++;
+      state.infiniteScore += score;
+      const bonusSec = 14 + save.upgrades.infTime * 5;
+      state.infiniteTimeLeft = Math.min(120, state.infiniteTimeLeft + bonusSec);
+      const earnedCoins = Math.round((baseCoins + state.infiniteStreak * 3) * diffMult * upgMult);
+      save.coins += earnedCoins;
+      if (state.infiniteStreak > save.infiniteBestStreak) save.infiniteBestStreak = state.infiniteStreak;
+      if (state.infiniteScore > save.infiniteBestScore) save.infiniteBestScore = state.infiniteScore;
+      persistSave();
+
+      const midX = state.boardRect.x + state.boardRect.w / 2;
+      const midY = state.boardRect.y + state.boardRect.h / 2;
+      spawnPopup(midX, midY + 24, `+${bonusSec}s  •  +${earnedCoins} ◈`, '#ffd84d', 18);
+
+      // Immediately advance to next infinite puzzle!
+      loadNextInfiniteLevel();
+      return;
+    }
+
+    // Campaign mode
+    const prevRec = save.levels[state.levelIdx];
+    const firstClearBonus = prevRec ? 0 : 15;
+    const earnedCoins = Math.round((baseCoins + firstClearBonus) * diffMult * upgMult);
+    save.coins += earnedCoins;
+
+    const rankVal = { bronze: 1, silver: 2, gold: 3 };
+    if (!prevRec) {
+      save.levels[state.levelIdx] = { medal, bestMoves: state.moves, bestTime: state.elapsed };
+    } else {
+      if (rankVal[medal] > rankVal[prevRec.medal]) prevRec.medal = medal;
+      if (state.moves < prevRec.bestMoves) prevRec.bestMoves = state.moves;
+      if (state.elapsed < prevRec.bestTime) prevRec.bestTime = state.elapsed;
+    }
+    persistSave();
+
+    state.screen = 'result';
+    document.getElementById('resMedal').textContent = medalIcon;
+    document.getElementById('resTitle').textContent = state.levelIdx === 39 ? 'MESTRIA QUÂNTICA CONCLUÍDA!' : 'CIRCUITO COMPLETO!';
+    document.getElementById('resTitle').style.color = 'var(--success)';
+    document.getElementById('resSub').textContent = medalText;
+    document.getElementById('resMoves').textContent = `${state.moves} / Par ${state.parMoves}`;
+    document.getElementById('resTime').textContent = formatTime(state.elapsed);
+    document.getElementById('resScore').textContent = score;
+    document.getElementById('resCoins').textContent = `+${earnedCoins} ◈`;
+
+    const nextBtn = document.getElementById('btnResNext');
+    if (state.levelIdx < 39) {
+      nextBtn.style.display = 'flex';
+      nextBtn.textContent = `▶ Próximo Nível (${state.levelIdx + 2}/40)`;
+    } else {
+      nextBtn.style.display = 'none';
+    }
+
+    showOverlay('resultOverlay');
+  }
+
+  function triggerFail(reasonText) {
+    state.failed = true;
+    state.shake = 10;
+    audio.playDefeat();
+    state.screen = 'result';
+
+    document.getElementById('resMedal').textContent = '⚠️';
+    document.getElementById('resTitle').textContent = 'FALHA NO CIRCUITO';
+    document.getElementById('resTitle').style.color = 'var(--danger)';
+    document.getElementById('resSub').textContent = reasonText;
+
+    if (state.mode === 'infinite') {
+      document.getElementById('resMoves').textContent = `Sequência: ${state.infiniteStreak}`;
+      document.getElementById('resTime').textContent = '00:00';
+      document.getElementById('resScore').textContent = state.infiniteScore;
+      document.getElementById('resCoins').textContent = `Recorde: ${save.infiniteBestStreak}`;
+      document.getElementById('btnResNext').style.display = 'none';
+    } else {
+      document.getElementById('resMoves').textContent = `${state.moves} / Limite ${state.moveLimit}`;
+      document.getElementById('resTime').textContent = formatTime(state.elapsed);
+      document.getElementById('resScore').textContent = '0';
+      document.getElementById('resCoins').textContent = '+0 ◈';
+      document.getElementById('btnResNext').style.display = 'none';
+    }
+
+    showOverlay('resultOverlay');
+  }
+
+  /* =========================================================================
+     7. RENDERING (HTML5 CANVAS — MINIMALIST SCI-FI QUANTUM OPTICS)
+     ========================================================================= */
+  function render(dt) {
+    const theme = THEMES[save.theme] || THEMES.cyan;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Background radial gradient
+    const bgGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 0.45, 40, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.78);
+    bgGrad.addColorStop(0, theme.bg2);
+    bgGrad.addColorStop(1, theme.bg1);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle ambient quantum grid in background
+    drawAmbientBackground(theme);
+
+    if (state.screen === 'playing' || state.screen === 'paused' || state.screen === 'result') {
+      // Screen shake
+      if (state.shake > 0.1) {
+        const sx = (Math.random() - 0.5) * state.shake * 2;
+        const sy = (Math.random() - 0.5) * state.shake * 2;
+        ctx.translate(sx, sy);
+      }
+
+      drawBoard(theme);
+      drawLaserBeams(theme);
+      drawComponents(theme, dt);
+      drawCursorAndHint(theme);
+      drawParticles(dt);
+      drawPopups(dt);
+    }
+
+    ctx.restore();
+  }
+
+  function drawAmbientBackground(theme) {
+    ctx.save();
+    const step = 48;
+    ctx.strokeStyle = theme.gridLine;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.25;
+    const off = (state.bgTime * 10) % step;
+    for (let x = -step + off; x < viewW + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, viewH);
+      ctx.stroke();
+    }
+    for (let y = -step + off; y < viewH + step; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(viewW, y);
+      ctx.stroke();
+    }
+
+    // Animated decorative menu lasers
+    if (state.screen === 'menu') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.35;
+      const cols = [theme.beams.cyan, theme.beams.magenta, theme.beams.gold];
+      for (let i = 0; i < 3; i++) {
+        const y = viewH * (0.2 + i * 0.3) + Math.sin(state.bgTime * 0.6 + i * 2) * 35;
+        ctx.strokeStyle = cols[i];
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(viewW * 0.35, y + Math.cos(state.bgTime * 0.5 + i) * 60);
+        ctx.lineTo(viewW * 0.7, y - Math.sin(state.bgTime * 0.7 + i) * 60);
+        ctx.lineTo(viewW, y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBoard(theme) {
+    const { x, y, size, w, h } = state.boardRect;
+
+    // Outer glow frame
+    ctx.save();
+    ctx.shadowColor = theme.boardBorder;
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = theme.gridBg;
+    roundRect(ctx, x - 8, y - 8, w + 16, h + 16, 16);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = theme.boardBorder;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, x - 8, y - 8, w + 16, h + 16, 16);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Individual grid cells
+    for (let gy = 0; gy < state.H; gy++) {
+      for (let gx = 0; gx < state.W; gx++) {
+        const cx = x + gx * size;
+        const cy = y + gy * size;
+        ctx.fillStyle = ((gx + gy) % 2 === 0) ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(cx + 1, cy + 1, size - 2, size - 2);
+        ctx.strokeStyle = theme.gridLine;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx + 0.5, cy + 0.5, size - 1, size - 1);
+
+        // Subtle hover highlight on rotatable tiles
+        const t = state.grid[gy][gx];
+        if (state.hover.x === gx && state.hover.y === gy && t && (t.type === 'mirror' || t.type === 'splitter')) {
+          ctx.fillStyle = 'rgba(0, 245, 255, 0.12)';
+          roundRect(ctx, cx + 3, cy + 3, size - 6, size - 6, 8);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawLaserBeams(theme) {
+    if (!state.sim) return;
+    const { x, y, size } = state.boardRect;
+    const segs = state.sim.segments;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+
+    const pulse = 0.85 + 0.15 * Math.sin(state.bgTime * 10);
+
+    for (const seg of segs) {
+      const sx1 = x + (seg.x1 + 0.5) * size;
+      const sy1 = y + (seg.y1 + 0.5) * size;
+      const sx2 = x + (seg.x2 + 0.5) * size;
+      const sy2 = y + (seg.y2 + 0.5) * size;
+      const col = theme.beams[seg.color] || theme.beams.cyan;
+
+      // Outer wide glow
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.22 * pulse;
+      ctx.lineWidth = Math.max(10, size * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx2, sy2);
+      ctx.stroke();
+
+      // Mid glow
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = Math.max(4.5, size * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx2, sy2);
+      ctx.stroke();
+
+      // Hot white core
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.92;
+      ctx.lineWidth = Math.max(1.8, size * 0.036);
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx2, sy2);
+      ctx.stroke();
+
+      // Animated energy flow dashes
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = Math.max(2.2, size * 0.045);
+      ctx.setLineDash([6, 18]);
+      ctx.lineDashOffset = -state.bgTime * 95;
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx2, sy2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Optical bounce sparks
+    for (const b of state.sim.bounces) {
+      const bx = x + (b.x + 0.5) * size;
+      const by = y + (b.y + 0.5) * size;
+      const col = theme.beams[b.color] || theme.beams.cyan;
+      const r = size * (0.12 + 0.03 * Math.sin(state.bgTime * 16 + b.x + b.y));
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, r * 2.2);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(bx, by, r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawComponents(theme, dt) {
+    const { size } = state.boardRect;
+
+    for (let gy = 0; gy < state.H; gy++) {
+      for (let gx = 0; gx < state.W; gx++) {
+        const t = state.grid[gy][gx];
+        if (!t) continue;
+        const pos = cellToScreen(gx, gy);
+
+        // Smooth visual angle interpolation for rotatable components
+        if (t.type === 'mirror' || t.type === 'splitter') {
+          if (t.targetAngle === undefined) t.targetAngle = t.rot * 90;
+          if (t.visualAngle === undefined) t.visualAngle = t.targetAngle;
+          const diff = t.targetAngle - t.visualAngle;
+          t.visualAngle += diff * Math.min(1, dt * 18);
+        }
+
+        if (t.type === 'wall') {
+          drawWall(pos.x, pos.y, size, theme);
+        } else if (t.type === 'emitter') {
+          drawEmitter(pos.x, pos.y, size, t, theme);
+        } else if (t.type === 'receiver') {
+          const isLit = state.sim && state.sim.litReceivers.has(`${gx},${gy}`);
+          drawReceiver(pos.x, pos.y, size, t, isLit, theme);
+        } else if (t.type === 'mirror') {
+          drawMirror(pos.x, pos.y, size, t, theme);
+        } else if (t.type === 'splitter') {
+          drawSplitter(pos.x, pos.y, size, t, theme);
+        } else if (t.type === 'portal') {
+          const isActive = state.sim && state.sim.activePortals.has(t.pairId);
+          drawPortal(pos.x, pos.y, size, t, isActive);
+        } else if (t.type === 'filter') {
+          drawFilter(pos.x, pos.y, size, t, theme);
+        }
+      }
+    }
+  }
+
+  function drawWall(cx, cy, size, theme) {
+    const pad = size * 0.12;
+    const s = size - pad * 2;
+    ctx.save();
+    ctx.fillStyle = theme.wallFill;
+    ctx.strokeStyle = theme.wallStroke;
+    ctx.lineWidth = 2;
+    roundRect(ctx, cx - s / 2, cy - s / 2, s, s, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner diagonal bevel lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.25, cy - s * 0.25);
+    ctx.lineTo(cx + s * 0.25, cy + s * 0.25);
+    ctx.moveTo(cx + s * 0.25, cy - s * 0.25);
+    ctx.lineTo(cx - s * 0.25, cy + s * 0.25);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawEmitter(cx, cy, size, t, theme) {
+    const col = theme.beams[t.color] || theme.beams.cyan;
+    const ang = (t.dir - 1) * (Math.PI / 2); // dir 1 (E) = 0 rad
+    const r = size * 0.34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+
+    // Metallic housing
+    ctx.fillStyle = '#182644';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 12;
+    roundRect(ctx, -r, -r * 0.82, r * 1.85, r * 1.64, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Nozzle
+    ctx.fillStyle = col;
+    ctx.fillRect(r * 0.65, -r * 0.32, r * 0.45, r * 0.64);
+
+    // Core crystal
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-r * 0.1, 0, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawReceiver(cx, cy, size, t, isLit, theme) {
+    const col = theme.beams[t.color] || theme.beams.cyan;
+    const r = size * 0.34;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer ring
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isLit ? 3.5 : 2;
+    ctx.globalAlpha = isLit ? 1 : 0.55;
+    if (isLit) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 22;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotating dashed energy ring when lit
+    ctx.save();
+    ctx.rotate(state.bgTime * (isLit ? 2.6 : 0.4));
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Core orb
+    ctx.fillStyle = isLit ? '#ffffff' : 'rgba(15, 25, 45, 0.9)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (isLit ? 0.44 : 0.34), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!isLit) {
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMirror(cx, cy, size, t, theme) {
+    const r = size * 0.36;
+    // rot=0 is '/' (-45 deg), rot=1 is '\' (+45 deg)
+    const rad = ((t.visualAngle - 45) * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Subtle rotatable mount ring
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(rad);
+
+    // Mirror glass bar
+    ctx.shadowColor = theme.boardBorder;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#9beeff';
+    ctx.lineWidth = Math.max(5, size * 0.1);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r, 0);
+    ctx.lineTo(r, 0);
+    ctx.stroke();
+
+    // Bright reflective highlight
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, size * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.85, 0);
+    ctx.lineTo(r * 0.85, 0);
+    ctx.stroke();
+
+    // End caps
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#4c6d9c';
+    ctx.beginPath();
+    ctx.arc(-r, 0, size * 0.06, 0, Math.PI * 2);
+    ctx.arc(r, 0, size * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawSplitter(cx, cy, size, t, theme) {
+    const r = size * 0.36;
+    const rad = ((t.visualAngle - 45) * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Diamond prism frame
+    ctx.strokeStyle = 'rgba(255, 216, 77, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(rad);
+
+    // Semi-silvered dashed glass bar
+    ctx.shadowColor = '#ffd84d';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#ffd84d';
+    ctx.lineWidth = Math.max(4.5, size * 0.09);
+    ctx.lineCap = 'round';
+    ctx.setLineDash([size * 0.14, size * 0.1]);
+    ctx.beginPath();
+    ctx.moveTo(-r, 0);
+    ctx.lineTo(r, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Center crystal diamond
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.1);
+    ctx.lineTo(size * 0.1, 0);
+    ctx.lineTo(0, size * 0.1);
+    ctx.lineTo(-size * 0.1, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawPortal(cx, cy, size, t, isActive) {
+    const pairColors = ['#00d9ff', '#ff7b29', '#b84dff'];
+    const col = pairColors[t.pairId % pairColors.length];
+    const r = size * 0.36;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Swirling vortex rings
+    ctx.shadowColor = col;
+    ctx.shadowBlur = isActive ? 22 : 10;
+
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate(state.bgTime * (2.2 + i * 0.8) * (i % 2 === 0 ? 1 : -1));
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = (isActive ? 0.9 : 0.55) - i * 0.15;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1 - i * 0.24), 0, Math.PI * 1.35);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Center singularity
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 0.55);
+    g.addColorStop(0, isActive ? '#ffffff' : col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.globalAlpha = isActive ? 0.9 : 0.45;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pair label (A / B)
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.max(10, Math.floor(size * 0.22))}px Segoe UI, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String.fromCharCode(65 + (t.pairId % 26)), 0, 1);
+
+    ctx.restore();
+  }
+
+  function drawFilter(cx, cy, size, t, theme) {
+    const col = theme.beams[t.color] || theme.beams.magenta;
+    const r = size * 0.3;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCursorAndHint(theme) {
+    const { x, y, size } = state.boardRect;
+
+    // Keyboard / Gamepad grid cursor
+    if (state.cursor.active) {
+      const cx = x + state.cursor.x * size;
+      const cy = y + state.cursor.y * size;
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.shadowColor = theme.boardBorder;
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, cx + 3, cy + 3, size - 6, size - 6, 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hint pulsing beacon
+    if (state.hintCell && state.hintCell.timer > 0) {
+      const pos = cellToScreen(state.hintCell.x, state.hintCell.y);
+      const pulse = 0.5 + 0.5 * Math.sin(state.bgTime * 10);
+      ctx.save();
+      ctx.strokeStyle = '#ffd84d';
+      ctx.shadowColor = '#ffd84d';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, size * (0.42 + pulse * 0.1), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawParticles(dt) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawPopups(dt) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) {
+        state.popups.splice(i, 1);
+        continue;
+      }
+      pop.y += pop.vy * dt;
+      pop.vy *= 0.95;
+      ctx.globalAlpha = Math.min(1, pop.life / (pop.maxLife * 0.4));
+      ctx.font = `800 ${pop.size}px Segoe UI, sans-serif`;
+      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* =========================================================================
+     8. INPUT: MOUSE, KEYBOARD & GAMEPAD API
+     ========================================================================= */
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const cell = screenToCell(e.clientX - rect.left, e.clientY - rect.top);
+    if (cell) {
+      state.hover = cell;
+    } else {
+      state.hover = { x: -1, y: -1 };
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    audio.init();
+    if (state.screen !== 'playing') return;
+    const rect = canvas.getBoundingClientRect();
+    const cell = screenToCell(e.clientX - rect.left, e.clientY - rect.top);
+    if (!cell) return;
+    state.cursor.x = cell.x;
+    state.cursor.y = cell.y;
+    state.cursor.active = false;
+    if (e.button === 0) {
+      rotateTileAt(cell.x, cell.y, 1);
+    } else if (e.button === 2) {
+      rotateTileAt(cell.x, cell.y, -1);
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    audio.init();
+    const key = e.key.toLowerCase();
+
+    if (key === 'm') {
+      audio.toggleMute();
+      return;
+    }
+
+    if (key === 'escape' || key === 'p') {
+      if (state.screen === 'playing') {
+        pauseGame();
+      } else if (state.screen === 'paused') {
+        resumeGame();
+      }
+      return;
+    }
+
+    if (state.screen !== 'playing') return;
+
+    if (key === 'arrowup' || key === 'w') {
+      e.preventDefault();
+      moveCursor(0, -1);
+    } else if (key === 'arrowdown' || key === 's') {
+      e.preventDefault();
+      moveCursor(0, 1);
+    } else if (key === 'arrowleft' || key === 'a') {
+      e.preventDefault();
+      moveCursor(-1, 0);
+    } else if (key === 'arrowright' || key === 'd') {
+      e.preventDefault();
+      moveCursor(1, 0);
+    } else if (key === ' ' || key === 'enter') {
+      e.preventDefault();
+      state.cursor.active = true;
+      rotateTileAt(state.cursor.x, state.cursor.y, 1);
+    } else if (key === 'q' || key === 'x') {
+      e.preventDefault();
+      state.cursor.active = true;
+      rotateTileAt(state.cursor.x, state.cursor.y, -1);
+    } else if (key === 'r') {
+      resetCurrentLevel();
+    } else if (key === 'h') {
+      useHint();
+    }
+  });
+
+  function moveCursor(dx, dy) {
+    state.cursor.active = true;
+    state.cursor.x = (state.cursor.x + dx + state.W) % state.W;
+    state.cursor.y = (state.cursor.y + dy + state.H) % state.H;
+    audio.playClick();
+  }
+
+  // Gamepad polling state
+  const gpState = {
+    moveCooldown: 0,
+    prevButtons: []
+  };
+
+  function pollGamepad(dt) {
+    if (!navigator.getGamepads) return;
+    let pads;
+    try { pads = navigator.getGamepads(); } catch (e) { return; }
+    if (!pads) return;
+    let gp = null;
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+    }
+    if (!gp) return;
+
+    const pressed = (idx) => {
+      const cur = !!(gp.buttons[idx] && gp.buttons[idx].pressed);
+      const prev = !!gpState.prevButtons[idx];
+      return cur && !prev;
+    };
+
+    // Start (9) toggles Pause
+    if (pressed(9)) {
+      if (state.screen === 'playing') pauseGame();
+      else if (state.screen === 'paused') resumeGame();
+    }
+
+    if (state.screen === 'playing') {
+      gpState.moveCooldown = Math.max(0, gpState.moveCooldown - dt);
+      let mx = 0, my = 0;
+      const ax0 = gp.axes[0] || 0;
+      const ax1 = gp.axes[1] || 0;
+      if (ax0 < -0.5 || (gp.buttons[14] && gp.buttons[14].pressed)) mx = -1;
+      else if (ax0 > 0.5 || (gp.buttons[15] && gp.buttons[15].pressed)) mx = 1;
+      if (ax1 < -0.5 || (gp.buttons[12] && gp.buttons[12].pressed)) my = -1;
+      else if (ax1 > 0.5 || (gp.buttons[13] && gp.buttons[13].pressed)) my = 1;
+
+      if ((mx !== 0 || my !== 0) && gpState.moveCooldown <= 0) {
+        moveCursor(mx, my);
+        gpState.moveCooldown = 0.17;
+      }
+
+      if (pressed(0)) { state.cursor.active = true; rotateTileAt(state.cursor.x, state.cursor.y, 1); } // A
+      if (pressed(1) || pressed(2)) { state.cursor.active = true; rotateTileAt(state.cursor.x, state.cursor.y, -1); } // B / X
+      if (pressed(3)) { resetCurrentLevel(); } // Y
+      if (pressed(4) || pressed(5)) { useHint(); } // LB / RB
+    }
+
+    gpState.prevButtons = gp.buttons.map(b => !!(b && b.pressed));
+  }
+
+  /* =========================================================================
+     9. UI CONTROLLERS (MENU, LEVELS, SHOP, RECORDS, PAUSE, HUD)
+     ========================================================================= */
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function showHUD(vis) {
+    document.getElementById('hud').classList.toggle('visible', vis);
+    document.getElementById('bottomBar').classList.toggle('visible', vis);
+  }
+
+  function hideAllOverlays() {
+    document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+  }
+
+  function showOverlay(id) {
+    hideAllOverlays();
+    document.getElementById(id).classList.add('active');
+  }
+
+  function updateMuteBtn() {
+    document.getElementById('btnMute').textContent = audio.muted ? '🔇' : '🔊';
+  }
+
+  function updateHUD() {
+    if (state.mode === 'infinite') {
+      document.getElementById('hudModeLabel').textContent = 'INFINITO';
+      document.getElementById('hudLevelVal').textContent = `Seq. ${state.infiniteStreak}`;
+      document.getElementById('hudTimeVal').textContent = formatTime(state.infiniteTimeLeft);
+      document.getElementById('hudTimePill').classList.toggle('danger', state.infiniteTimeLeft <= 12);
+    } else {
+      document.getElementById('hudModeLabel').textContent = 'NÍVEL';
+      document.getElementById('hudLevelVal').textContent = `${state.levelIdx + 1}/40`;
+      document.getElementById('hudTimeVal').textContent = formatTime(state.elapsed);
+      document.getElementById('hudTimePill').classList.remove('danger');
+    }
+
+    const movesText = state.moveLimit !== null
+      ? `${state.moves} / Máx ${state.moveLimit}`
+      : `${state.moves} / Par ${state.parMoves}`;
+    document.getElementById('hudMovesVal').textContent = movesText;
+    document.getElementById('hudMovesPill').classList.toggle('danger', state.moveLimit !== null && state.moves >= state.moveLimit - 1);
+
+    const lit = state.sim ? state.sim.litReceivers.size : 0;
+    const tot = state.sim ? state.sim.totalReceivers : 1;
+    document.getElementById('hudRecVal').textContent = `${lit}/${tot}`;
+    document.getElementById('hudCoinsVal').textContent = save.coins;
+    document.getElementById('hudHintsVal').textContent = state.freeHintsLeft + save.hints;
+    updateMuteBtn();
+  }
+
+  function getNextUnfinishedLevel() {
+    for (let i = 0; i < 40; i++) {
+      if (!save.levels[i]) return i;
+    }
+    return 0;
+  }
+
+  function refreshMainMenu() {
+    const completed = Object.keys(save.levels).length;
+    document.getElementById('menuProgressChip').textContent = `Níveis: ${completed}/40`;
+    document.getElementById('menuCoinsChip').textContent = `◈ ${save.coins} Moedas`;
+    document.getElementById('menuHintsChip').textContent = `💡 ${save.hints} Dicas`;
+
+    const nextIdx = getNextUnfinishedLevel();
+    document.getElementById('btnPlayContinue').textContent = completed === 40
+      ? '▶ REJOGAR NÍVEL 1'
+      : `▶ JOGAR NÍVEL ${nextIdx + 1}`;
+
+    document.querySelectorAll('#diffSelector .diff-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.diff === save.difficulty);
+    });
+  }
+
+  let selectedChapter = 0;
+
+  function renderLevelSelector() {
+    document.querySelectorAll('#chapterTabs .tab-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.ch) === selectedChapter);
+    });
+    document.getElementById('chapterDescText').textContent = CHAPTERS[selectedChapter].desc;
+
+    const gridEl = document.getElementById('levelGrid');
+    gridEl.innerHTML = '';
+    const nextIdx = getNextUnfinishedLevel();
+    const start = selectedChapter * 10;
+
+    for (let i = start; i < start + 10; i++) {
+      const rec = save.levels[i];
+      const lvl = LEVELS_40[i];
+      const card = document.createElement('div');
+      card.className = 'level-card' + (rec ? ' completed' : '') + (i === nextIdx ? ' next-up' : '');
+      const medal = rec ? (rec.medal === 'gold' ? '🥇' : rec.medal === 'silver' ? '🥈' : '🥉') : '○';
+      card.innerHTML = `
+        <div class="l-num">${i + 1}</div>
+        <div class="l-medal">${medal}</div>
+        <div class="l-meta">${rec ? `Best ${rec.bestMoves}` : `Par ${lvl.parMoves}`}</div>
+      `;
+      card.addEventListener('click', () => {
+        audio.playClick();
+        startCampaignLevel(i);
+      });
+      gridEl.appendChild(card);
+    }
+  }
+
+  function renderShop() {
+    document.getElementById('shopCoinsDisplay').textContent = `◈ ${save.coins}`;
+
+    const upgGrid = document.getElementById('shopUpgradesGrid');
+    upgGrid.innerHTML = '';
+
+    const shopItems = [
+      {
+        name: '💡 Pacote +3 Dicas',
+        desc: `Revela um espelho desalinhado. (Atual: ${save.hints} dicas)`,
+        cost: 30,
+        action: () => { save.hints += 3; }
+      },
+      {
+        name: '💡 Pacote +10 Dicas',
+        desc: 'Reserva quântica com desconto para desafios avançados.',
+        cost: 80,
+        action: () => { save.hints += 10; }
+      },
+      {
+        name: `◈ Coletor Quântico (Nv.${save.upgrades.coinMult}/3)`,
+        desc: 'Aumenta moedas ganhas em +15% / +30% / +50%.',
+        cost: [60, 120, 220][save.upgrades.coinMult],
+        maxed: save.upgrades.coinMult >= 3,
+        action: () => { save.upgrades.coinMult++; }
+      },
+      {
+        name: `⏱ Capacitor Infinito (Nv.${save.upgrades.infTime}/3)`,
+        desc: 'Ganha +5s / +10s / +15s extras por nível no Modo Infinito.',
+        cost: [55, 110, 190][save.upgrades.infTime],
+        maxed: save.upgrades.infTime >= 3,
+        action: () => { save.upgrades.infTime++; }
+      }
+    ];
+
+    shopItems.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'shop-item';
+      const btnLabel = item.maxed ? '✓ Nível Máximo' : `Comprar • ${item.cost} ◈`;
+      div.innerHTML = `
+        <div>
+          <div class="si-top"><span class="si-name">${item.name}</span></div>
+          <div class="si-desc">${item.desc}</div>
+        </div>
+        <button class="btn small gold" ${item.maxed || save.coins < item.cost ? 'disabled' : ''}>${btnLabel}</button>
+      `;
+      div.querySelector('button').addEventListener('click', () => {
+        if (item.maxed || save.coins < item.cost) return;
+        save.coins -= item.cost;
+        item.action();
+        persistSave();
+        audio.playBuy();
+        renderShop();
+        updateHUD();
+        refreshMainMenu();
+      });
+      upgGrid.appendChild(div);
+    });
+
+    // Themes
+    const thGrid = document.getElementById('shopThemesGrid');
+    thGrid.innerHTML = '';
+    Object.values(THEMES).forEach(th => {
+      const owned = save.unlockedThemes.includes(th.id);
+      const equipped = save.theme === th.id;
+      const div = document.createElement('div');
+      div.className = 'shop-item' + (equipped ? ' equipped' : '');
+      div.innerHTML = `
+        <div>
+          <div class="si-top">
+            <span class="si-name">${th.name}</span>
+            <div class="theme-swatch">
+              <span style="background:${th.beams.cyan}"></span>
+              <span style="background:${th.beams.magenta}"></span>
+              <span style="background:${th.beams.gold}"></span>
+            </div>
+          </div>
+          <div class="si-desc">${th.desc}</div>
+        </div>
+        <button class="btn small ${equipped ? '' : (owned ? 'primary' : 'gold')}" ${(!owned && save.coins < th.cost) || equipped ? 'disabled' : ''}>
+          ${equipped ? '✓ Equipado' : (owned ? 'Equipar' : `Desbloquear • ${th.cost} ◈`)}
+        </button>
+      `;
+      div.querySelector('button').addEventListener('click', () => {
+        if (equipped) return;
+        if (!owned) {
+          if (save.coins < th.cost) return;
+          save.coins -= th.cost;
+          save.unlockedThemes.push(th.id);
+          audio.playBuy();
+        } else {
+          audio.playClick();
+        }
+        save.theme = th.id;
+        persistSave();
+        renderShop();
+        updateHUD();
+      });
+      thGrid.appendChild(div);
+    });
+  }
+
+  function renderRecords() {
+    let gold = 0, silver = 0, bronze = 0;
+    Object.values(save.levels).forEach(r => {
+      if (r.medal === 'gold') gold++;
+      else if (r.medal === 'silver') silver++;
+      else bronze++;
+    });
+
+    document.getElementById('recordsSummary').innerHTML = `
+      <div class="rec-box"><div class="rb-val">${Object.keys(save.levels).length}/40</div><div class="rb-lbl">Níveis Concluídos</div></div>
+      <div class="rec-box"><div class="rb-val" style="color:var(--accent-gold)">🥇${gold} 🥈${silver} 🥉${bronze}</div><div class="rb-lbl">Medalhas</div></div>
+      <div class="rec-box"><div class="rb-val" style="color:var(--accent-2)">${save.infiniteBestStreak}</div><div class="rb-lbl">Melhor Seq. Infinita</div></div>
+      <div class="rec-box"><div class="rb-val">${save.infiniteBestScore}</div><div class="rb-lbl">Recorde Infinito</div></div>
+    `;
+
+    const tbody = document.getElementById('recordsTableBody');
+    tbody.innerHTML = '';
+    for (let i = 0; i < 40; i++) {
+      const rec = save.levels[i];
+      const chName = CHAPTERS[Math.floor(i / 10)].name;
+      const tr = document.createElement('tr');
+      const mIcon = rec ? (rec.medal === 'gold' ? '🥇 Ouro' : rec.medal === 'silver' ? '🥈 Prata' : '🥉 Bronze') : '—';
+      tr.innerHTML = `
+        <td><b>#${i + 1}</b></td>
+        <td style="color:var(--text-dim)">${chName}</td>
+        <td>${mIcon}</td>
+        <td>${rec ? rec.bestMoves : '—'}</td>
+        <td>${LEVELS_40[i].parMoves}</td>
+        <td>${rec ? formatTime(rec.bestTime) : '—'}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function openMenu() {
+    state.screen = 'menu';
+    showHUD(false);
+    refreshMainMenu();
+    showOverlay('menuOverlay');
+  }
+
+  function pauseGame() {
+    if (state.screen !== 'playing') return;
+    audio.playClick();
+    state.screen = 'paused';
+    document.getElementById('pauseLevelInfo').textContent = state.mode === 'infinite'
+      ? `Modo Infinito • Seq. ${state.infiniteStreak}`
+      : `Nível ${state.levelIdx + 1}/40 • ${CHAPTERS[Math.floor(state.levelIdx / 10)].name}`;
+    showOverlay('pauseOverlay');
+  }
+
+  function resumeGame() {
+    if (state.screen !== 'paused') return;
+    audio.playClick();
+    state.screen = 'playing';
+    hideAllOverlays();
+  }
+
+  let shopReturnScreen = 'menu';
+
+  // Wire UI Buttons
+  document.querySelectorAll('#diffSelector .diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.init();
+      audio.playClick();
+      save.difficulty = btn.dataset.diff;
+      persistSave();
+      refreshMainMenu();
+    });
+  });
+
+  document.getElementById('btnPlayContinue').addEventListener('click', () => {
+    audio.init();
+    audio.playClick();
+    startCampaignLevel(getNextUnfinishedLevel());
+  });
+
+  document.getElementById('btnPlayInfinite').addEventListener('click', () => {
+    audio.init();
+    audio.playClick();
+    startInfiniteRun();
+  });
+
+  document.getElementById('btnOpenLevels').addEventListener('click', () => {
+    audio.init();
+    audio.playClick();
+    selectedChapter = Math.floor(getNextUnfinishedLevel() / 10);
+    renderLevelSelector();
+    showOverlay('levelsOverlay');
+  });
+
+  document.getElementById('btnCloseLevels').addEventListener('click', () => {
+    audio.playClick();
+    openMenu();
+  });
+
+  document.querySelectorAll('#chapterTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.playClick();
+      selectedChapter = Number(btn.dataset.ch);
+      renderLevelSelector();
+    });
+  });
+
+  document.getElementById('btnOpenShop').addEventListener('click', () => {
+    audio.init();
+    audio.playClick();
+    shopReturnScreen = 'menu';
+    renderShop();
+    showOverlay('shopOverlay');
+  });
+
+  document.getElementById('btnPauseShop').addEventListener('click', () => {
+    audio.playClick();
+    shopReturnScreen = 'paused';
+    renderShop();
+    showOverlay('shopOverlay');
+  });
+
+  document.getElementById('btnCloseShop').addEventListener('click', () => {
+    audio.playClick();
+    if (shopReturnScreen === 'paused') {
+      showOverlay('pauseOverlay');
+    } else {
+      openMenu();
+    }
+  });
+
+  document.getElementById('btnOpenRecords').addEventListener('click', () => {
+    audio.init();
+    audio.playClick();
+    renderRecords();
+    showOverlay('recordsOverlay');
+  });
+
+  document.getElementById('btnCloseRecords').addEventListener('click', () => {
+    audio.playClick();
+    openMenu();
+  });
+
+  document.getElementById('btnHint').addEventListener('click', () => { audio.init(); useHint(); });
+  document.getElementById('btnReset').addEventListener('click', () => { audio.init(); resetCurrentLevel(); });
+  document.getElementById('btnMute').addEventListener('click', () => { audio.init(); audio.toggleMute(); });
+  document.getElementById('btnPause').addEventListener('click', () => { audio.init(); pauseGame(); });
+
+  document.getElementById('btnResume').addEventListener('click', resumeGame);
+  document.getElementById('btnPauseRestart').addEventListener('click', resetCurrentLevel);
+  document.getElementById('btnPauseMenu').addEventListener('click', () => { audio.playClick(); openMenu(); });
+
+  document.getElementById('btnResNext').addEventListener('click', () => {
+    audio.playClick();
+    startCampaignLevel(state.levelIdx + 1);
+  });
+  document.getElementById('btnResRetry').addEventListener('click', () => {
+    audio.playClick();
+    if (state.mode === 'infinite') startInfiniteRun();
+    else resetCurrentLevel();
+  });
+  document.getElementById('btnResMenu').addEventListener('click', () => {
+    audio.playClick();
+    openMenu();
+  });
+
+  /* =========================================================================
+     10. MAIN GAME LOOP (DELTA-TIME CAPPED AT 0.05s)
+     ========================================================================= */
+  let lastTime = performance.now();
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+
+    state.bgTime += dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 24);
+
+    pollGamepad(dt);
+
+    if (state.screen === 'playing') {
+      if (!state.won && !state.failed) {
+        state.elapsed += dt;
+        if (state.mode === 'infinite') {
+          state.infiniteTimeLeft -= dt;
+          if (state.infiniteTimeLeft <= 0) {
+            state.infiniteTimeLeft = 0;
+            triggerFail('TEMPO ESGOTADO NO MODO INFINITO!');
+          }
+        }
+        // Update HUD timer smoothly
+        if (state.mode === 'infinite') {
+          document.getElementById('hudTimeVal').textContent = formatTime(state.infiniteTimeLeft);
+          document.getElementById('hudTimePill').classList.toggle('danger', state.infiniteTimeLeft <= 12);
+        } else {
+          document.getElementById('hudTimeVal').textContent = formatTime(state.elapsed);
+        }
+      }
+
+      if (state.hintCell) {
+        state.hintCell.timer -= dt;
+        if (state.hintCell.timer <= 0) state.hintCell = null;
+      }
+
+      if (state.won && state.winTimer > 0) {
+        state.winTimer -= dt;
+        if (state.winTimer <= 0) {
+          finalizeWinModal();
+        }
+      }
+    }
+
+    render(dt);
+    requestAnimationFrame(tick);
+  }
+
+  // Boot
+  resize();
+  refreshMainMenu();
+  updateMuteBtn();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

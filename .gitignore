@@ -1,0 +1,23 @@
+# Dependencies & build artifacts
+node_modules/
+npm-debug.log*
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local PocketBase runtime database & Windows binary (Docker downloads Linux binary)
+pb_data/
+pocketbase/bin/
+pocketbase/pb_data/
+
+# Local runtime stats/data
+data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

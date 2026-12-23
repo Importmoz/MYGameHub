@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+pb_data
+pocketbase
+data
+.env
+.env.*
+*.log
+README.md
+docker-compose.yml

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turbo Drift GP</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0a0a; font-family:'Segoe UI', Tahoma, sans-serif; color:#fff; user-select:none; }
+  #gameWrap { position:relative; width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 30%, #1c1917 0%, #000 100%); }
+  canvas { display:block; background:#111; box-shadow:0 0 60px rgba(249,115,22,0.35); border-radius:6px; }
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.82); backdrop-filter:blur(6px); z-index:10; }
+  .overlay.hidden { display:none; }
+  .panel { background:linear-gradient(160deg, #1c1917 0%, #292524 100%); border:2px solid #ea580c; border-radius:16px; padding:28px 34px; max-width:560px; width:92%; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.8), inset 0 0 40px rgba(249,115,22,0.08); }
+  .panel h1 { font-size:2.4rem; letter-spacing:2px; background:linear-gradient(90deg,#fb923c,#f97316,#ea580c); -webkit-background-clip:text; background-clip:text; color:transparent; margin-bottom:6px; text-shadow:0 0 30px rgba(249,115,22,0.4); }
+  .panel h2 { font-size:1.5rem; color:#fdba74; margin-bottom:14px; }
+  .panel p { color:#d6d3d1; font-size:0.95rem; margin-bottom:14px; line-height:1.4; }
+  .btn { display:block; width:100%; padding:12px 18px; margin:8px 0; border:none; border-radius:10px; font-size:1rem; font-weight:700; letter-spacing:1px; cursor:pointer; transition:transform .12s, box-shadow .12s, filter .12s; background:linear-gradient(135deg,#ea580c,#c2410c); color:#fff; box-shadow:0 4px 0 #7c2d12; }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 6px 0 #7c2d12, 0 0 20px rgba(249,115,22,0.5); filter:brightness(1.1); }
+  .btn:active { transform:translateY(2px); box-shadow:0 2px 0 #7c2d12; }
+  .btn.sec { background:linear-gradient(135deg,#44403c,#292524); box-shadow:0 4px 0 #0c0a09; }
+  .btn.sec:hover { box-shadow:0 6px 0 #0c0a09, 0 0 20px rgba(255,255,255,0.15); }
+  .btn.green { background:linear-gradient(135deg,#16a34a,#15803d); box-shadow:0 4px 0 #14532d; }
+  .btn.green:hover { box-shadow:0 6px 0 #14532d, 0 0 20px rgba(22,163,74,0.5); }
+  .btn:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+  .diffRow { display:flex; gap:10px; margin:12px 0; }
+  .diffRow .btn { margin:0; flex:1; padding:10px 6px; font-size:0.85rem; }
+  .diffRow .btn.active { outline:3px solid #fb923c; filter:brightness(1.2); }
+  .stats { display:flex; justify-content:space-around; margin:14px 0; padding:12px; background:rgba(0,0,0,0.4); border-radius:10px; font-size:0.9rem; }
+  .stats div { text-align:center; }
+  .stats span { display:block; font-size:1.3rem; font-weight:800; color:#fb923c; }
+  .shopItem { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; margin:8px 0; background:rgba(0,0,0,0.4); border-radius:10px; border:1px solid #44403c; }
+  .shopItem .info { text-align:left; flex:1; }
+  .shopItem .info b { color:#fdba74; font-size:0.95rem; }
+  .shopItem .info small { display:block; color:#a8a29e; font-size:0.75rem; margin-top:2px; }
+  .shopItem .buy { padding:8px 14px; border:none; border-radius:8px; background:linear-gradient(135deg,#eab308,#ca8a04); color:#1c1917; font-weight:800; cursor:pointer; font-size:0.85rem; box-shadow:0 3px 0 #854d0e; }
+  .shopItem .buy:hover { filter:brightness(1.15); }
+  .shopItem .buy:disabled { opacity:0.4; cursor:not-allowed; }
+  .hud { position:absolute; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; z-index:5; font-weight:800; text-shadow:0 2px 6px rgba(0,0,0,0.9); }
+  .hud .left, .hud .right { display:flex; flex-direction:column; gap:6px; }
+  .hud .right { align-items:flex-end; }
+  .hud .pill { background:rgba(0,0,0,0.55); padding:6px 14px; border-radius:20px; border:1px solid rgba(249,115,22,0.5); font-size:0.95rem; }
+  .hud .pill b { color:#fb923c; }
+  .hud .speed { font-size:1.8rem; color:#fb923c; }
+  .hud .speed small { font-size:0.7rem; color:#d6d3d1; }
+  #pauseBtn, #soundBtn { position:absolute; top:14px; padding:8px 12px; border-radius:10px; border:1px solid rgba(249,115,22,0.5); background:rgba(0,0,0,0.6); color:#fb923c; font-weight:800; cursor:pointer; z-index:6; font-size:1rem; }
+  #pauseBtn { right:70px; }
+  #soundBtn { right:14px; }
+  #pauseBtn:hover, #soundBtn:hover { background:rgba(249,115,22,0.25); }
+  .medal { display:inline-block; font-size:1.6rem; margin:0 4px; filter:drop-shadow(0 0 8px rgba(251,146,60,0.6)); }
+  .medal.locked { filter:grayscale(1) brightness(0.4); }
+  .levelGrid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:14px 0; }
+  .levelBtn { padding:12px 4px; border-radius:10px; border:2px solid #44403c; background:#292524; color:#fff; font-weight:800; cursor:pointer; font-size:0.9rem; }
+  .levelBtn.unlocked { border-color:#ea580c; background:linear-gradient(135deg,#7c2d12,#431407); }
+  .levelBtn.unlocked:hover { filter:brightness(1.2); }
+  .levelBtn.locked { opacity:0.35; cursor:not-allowed; }
+  .levelBtn.done { border-color:#16a34a; background:linear-gradient(135deg,#14532d,#052e16); }
+  .scroll { max-height:60vh; overflow-y:auto; padding-right:6px; }
+  .scroll::-webkit-scrollbar { width:6px; }
+  .scroll::-webkit-scrollbar-thumb { background:#ea580c; border-radius:3px; }
+  .toast { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.85); border:2px solid #ea580c; padding:16px 28px; border-radius:12px; font-size:1.1rem; font-weight:800; color:#fb923c; z-index:20; pointer-events:none; opacity:0; transition:opacity .3s; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud" id="hud" style="display:none;">
+    <div class="left">
+      <div class="pill">🏁 <b id="hudScore">0</b></div>
+      <div class="pill">🪙 <b id="hudCoins">0</b></div>
+      <div class="pill">❤️ <b id="hudLives">3</b></div>
+    </div>
+    <div class="right">
+      <div class="speed"><span id="hudSpeed">0</span> <small>KM/H</small></div>
+      <div class="pill">⚡ <b id="hudNitro">0</b>%</div>
+      <div class="pill" id="hudLevel">Nível 1</div>
+    </div>
+  </div>
+
+  <button id="pauseBtn" style="display:none;">⏸</button>
+  <button id="soundBtn">🔊</button>
+
+  <div class="overlay" id="menuOverlay">
+    <div class="panel">
+      <h1>🏎️ TURBO DRIFT GP</h1>
+      <p>Corre a alta velocidade, desvia-te do trânsito e bate recordes!</p>
+      <div class="stats">
+        <div>Recorde<span id="menuBest">0</span></div>
+        <div>Moedas<span id="menuCoins">0</span></div>
+        <div>Medalhas<span id="menuMedals">0</span></div>
+      </div>
+      <div class="diffRow">
+        <button class="btn sec diffBtn" data-diff="easy">FÁCIL</button>
+        <button class="btn sec diffBtn active" data-diff="normal">NORMAL</button>
+        <button class="btn sec diffBtn" data-diff="hard">DIFÍCIL</button>
+      </div>
+      <button class="btn green" id="btnCampaign">🏁 CAMPANHA</button>
+      <button class="btn" id="btnEndless">♾️ MODO INFINITO</button>
+      <button class="btn sec" id="btnShop">🛒 LOJA / UPGRADES</button>
+      <button class="btn sec" id="btnMedals">🏅 MEDALHAS</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="levelOverlay">
+    <div class="panel">
+      <h2>🏁 CAMPANHA</h2>
+      <p>Escolhe um nível para correr</p>
+      <div class="levelGrid" id="levelGrid"></div>
+      <button class="btn sec" id="btnLevelBack">← VOLTAR</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="shopOverlay">
+    <div class="panel">
+      <h2>🛒 LOJA / UPGRADES</h2>
+      <p>Moedas disponíveis: <b style="color:#eab308;">🪙 <span id="shopCoins">0</span></b></p>
+      <div class="scroll" id="shopList"></div>
+      <button class="btn sec" id="btnShopBack">← VOLTAR</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="medalsOverlay">
+    <div class="panel">
+      <h2>🏅 MEDALHAS</h2>
+      <div class="scroll" id="medalsList"></div>
+      <button class="btn sec" id="btnMedalsBack">← VOLTAR</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="panel">
+      <h2>⏸ PAUSA</h2>
+      <button class="btn green" id="btnResume">▶ CONTINUAR</button>
+      <button class="btn sec" id="btnRestart">🔄 REINICIAR</button>
+      <button class="btn sec" id="btnQuit">🏠 MENU PRINCIPAL</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="panel">
+      <h2 id="goTitle">💥 FIM DE JOGO</h2>
+      <div class="stats">
+        <div>Pontuação<span id="goScore">0</span></div>
+        <div>Moedas<span id="goCoins">0</span></div>
+        <div>Distância<span id="goDist">0</span></div>
+      </div>
+      <div id="goMedals" style="margin:10px 0;"></div>
+      <button class="btn green" id="btnRetry">🔄 TENTAR NOVAMENTE</button>
+      <button class="btn sec" id="btnGoMenu">🏠 MENU PRINCIPAL</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="levelCompleteOverlay">
+    <div class="panel">
+      <h2>🎉 NÍVEL COMPLETO!</h2>
+      <div class="stats">
+        <div>Pontuação<span id="lcScore">0</span></div>
+        <div>Moedas<span id="lcCoins">0</span></div>
+        <div>Tempo<span id="lcTime">0s</span></div>
+      </div>
+      <div id="lcMedals" style="margin:10px 0;"></div>
+      <button class="btn green" id="btnNextLevel">▶ PRÓXIMO NÍVEL</button>
+      <button class="btn sec" id="btnLcMenu">🏠 MENU PRINCIPAL</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ============ UTILITÁRIOS ============
+const LS = {
+  get(k, def){ try { const v = localStorage.getItem('tdgp_'+k); return v===null?def:JSON.parse(v); } catch(e){ return def; } },
+  set(k, v){ try { localStorage.setItem('tdgp_'+k, JSON.stringify(v)); } catch(e){} }
+};
+
+const clamp = (v,a,b)=>v<a?a:v>b?b:v;
+const rand = (a,b)=>a+Math.random()*(b-a);
+const randInt = (a,b)=>Math.floor(rand(a,b+1));
+const lerp = (a,b,t)=>a+(b-a)*t;
+
+// ============ ÁUDIO PROCEDURAL ============
+const Audio = {
+  ctx:null, enabled:true, master:null,
+  init(){
+    if(this.ctx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.35;
+      this.master.connect(this.ctx.destination);
+    } catch(e){ this.enabled = false; }
+  },
+  resume(){ if(this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
+  tone(freq, dur, type, vol, slideTo){
+    if(!this.enabled || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type||'sine';
+      o.frequency.setValueAtTime(freq, t);
+      if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol||0.2, t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t+dur+0.02);
+    } catch(e){}
+  },
+  noise(dur, vol, filterFreq){
+    if(!this.enabled || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const bufSize = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for(let i=0;i<bufSize;i++) data[i] = Math.random()*2-1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = filterFreq||1000;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol||0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t+dur);
+    } catch(e){}
+  },
+  coin(){ this.tone(880, 0.08, 'square', 0.15); setTimeout(()=>this.tone(1320, 0.1, 'square', 0.15), 60); },
+  crash(){ this.noise(0.4, 0.4, 400); this.tone(80, 0.3, 'sawtooth', 0.25, 40); },
+  nitro(){ this.noise(0.5, 0.25, 2000); this.tone(200, 0.4, 'sawtooth', 0.15, 600); },
+  levelUp(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,0.15,'square',0.15), i*80)); },
+  gameOver(){ [400,300,200,100].forEach((f,i)=>setTimeout(()=>this.tone(f,0.25,'sawtooth',0.2), i*120)); }
+};
+
+// ============ CANVAS ============
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 900, H = 640;
+
+function resize(){
+  const wrap = document.getElementById('gameWrap');
+  const maxW = wrap.clientWidth - 20;
+  const maxH = wrap.clientHeight - 20;
+  const ratio = 9/16;
+  W = Math.min(maxW, maxH * ratio);
+  H = W / ratio;
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+}
+window.addEventListener('resize', resize);
+
+// ============ CONFIG ============
+const DIFFS = {
+  easy:   { name:'Fácil',   spawnRate:1.4, speedMul:0.85, trafficMul:0.8, coinMul:1.2, lives:5 },
+  normal: { name:'Normal',  spawnRate:1.0, speedMul:1.0,  trafficMul:1.0, coinMul:1.0, lives:3 },
+  hard:   { name:'Difícil', spawnRate:0.7, speedMul:1.2,  trafficMul:1.3, coinMul:0.8, lives:2 }
+};
+
+const UPGRADES = [
+  { id:'engine', name:'Motor Turbo', desc:'+10% velocidade máxima', baseCost:50, maxLevel:5, icon:'⚙️' },
+  { id:'handling', name:'Direção Desportiva', desc:'+15% resposta de direção', baseCost:40, maxLevel:5, icon:'🎯' },
+  { id:'nitro', name:'Depósito de Nitro', desc:'+20% capacidade de nitro', baseCost:60, maxLevel:5, icon:'⚡' },
+  { id:'shield', name:'Escudo Reforçado', desc:'+1 vida extra', baseCost:80, maxLevel:3, icon:'🛡️' },
+  { id:'magnet', name:'Ímã de Moedas', desc:'+20% raio de recolha', baseCost:70, maxLevel:4, icon:'🧲' }
+];
+
+const MEDALS = [
+  { id:'first_run', name:'Primeira Corrida', desc:'Completa a tua primeira corrida', icon:'🥇' },
+  { id:'score_1000', name:'Velocista', desc:'Atinge 1000 pontos', icon:'🏅' },
+  { id:'score_5000', name:'Piloto Pro', desc:'Atinge 5000 pontos', icon:'🏆' },
+  { id:'coins_100', name:'Colecionador', desc:'Apanha 100 moedas', icon:'💰' },
+  { id:'level_5', name:'Meio Caminho', desc:'Completa o nível 5', icon:'🎖️' },
+  { id:'level_10', name:'Campeão', desc:'Completa todos os 10 níveis', icon:'👑' },
+  { id:'endless_2000', name:'Maratonista', desc:'2000 pontos no modo infinito', icon:'🌟' },
+  { id:'no_crash', name:'Intocável', desc:'Completa um nível sem colisões', icon:'✨' }
+];
+
+const LEVELS = [
+  { id:1, name:'Nível 1', target:800,  time:45, traffic:0.7, speed:1.0 },
+  { id:2, name:'Nível 2', target:1200, time:50, traffic:0.85, speed:1.05 },
+  { id:3, name:'Nível 3', target:1600, time:55, traffic:1.0, speed:1.1 },
+  { id:4, name:'Nível 4', target:2000, time:55, traffic:1.1, speed:1.15 },
+  { id:5, name:'Nível 5', target:2500, time:60, traffic:1.2, speed:1.2 },
+  { id:6, name:'Nível 6', target:3000, time:60, traffic:1.3, speed:1.25 },
+  { id:7, name:'Nível 7', target:3500, time:65, traffic:1.4, speed:1.3 },
+  { id:8, name:'Nível 8', target:4000, time:65, traffic:1.5, speed:1.35 },
+  { id:9, name:'Nível 9', target:4500, time:70, traffic:1.6, speed:1.4 },
+  { id:10,name:'Nível 10',target:5000, time:75, traffic:1.8, speed:1.5 }
+];
+
+// ============ ESTADO DO JOGO ============
+const G = {
+  state: 'menu',
+  mode: 'endless',
+  diff: 'normal',
+  score: 0,
+  coins: 0,
+  lives: 3,
+  distance: 0,
+  time: 0,
+  levelIndex: 0,
+  levelTimeLeft: 0,
+  levelTarget: 0,
+  levelCrashes: 0,
+  levelTrafficMul: 1,
+  levelSpeedMul: 1,
+  speed: 0,
+  maxSpeed: 0,
+  nitro: 0,
+  nitroActive: false,
+  shake: 0,
+  particles: [],
+  traffic: [],
+  pickups: [],
+  roadOffset: 0,
+  spawnTimer: 0,
+  pickupTimer: 0,
+  player: { x:0, y:0, w:44, h:78, vx:0, targetX:0 },
+  keys: {},
+  gamepad: null,
+  upgrades: {},
+  medals: [],
+  best: 0,
+  totalCoins: 0,
+  campaignProgress: 0,
+  lastFrame: 0,
+  dt: 0,
+  toastTimer: 0,
+  invulnTimer: 0
+};
+
+// ============ INPUT ============
+const keys = {};
+window.addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()] = true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if(e.key === 'Escape' || e.key.toLowerCase() === 'p'){
+    if(G.state === 'playing') pauseGame();
+    else if(G.state === 'paused') resumeGame();
+  }
+  if(e.key.toLowerCase() === 'r' && (G.state==='playing'||G.state==='paused')) restartGame();
+});
+window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+let mouseX = null;
+canvas.addEventListener('mousemove', e=>{
+  const r = canvas.getBoundingClientRect();
+  mouseX = (e.clientX - r.left) * (canvas.width / r.width);
+});
+canvas.addEventListener('mouseleave', ()=>{ mouseX = null; });
+
+function pollGamepad(){
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  G.gamepad = null;
+  for(const p of pads){ if(p && p.connected){ G.gamepad = p; break; } }
+}
+
+// ============ SAVE/LOAD ============
+function loadSave(){
+  G.best = LS.get('best', 0);
+  G.totalCoins = LS.get('coins', 0);
+  G.medals = LS.get('medals', []);
+  G.upgrades = LS.get('upgrades', {});
+  G.campaignProgress = LS.get('campaign', 0);
+  G.diff = LS.get('diff', 'normal');
+}
+function saveGame(){
+  LS.set('best', G.best);
+  LS.set('coins', G.totalCoins);
+  LS.set('medals', G.medals);
+  LS.set('upgrades', G.upgrades);
+  LS.set('campaign', G.campaignProgress);
+  LS.set('diff', G.diff);
+}
+
+function getUpgrade(id){ return G.upgrades[id] || 0; }
+function upgradeCost(u){ return Math.floor(u.baseCost * Math.pow(1.6, getUpgrade(u.id))); }
+
+// ============ UI HELPERS ============
+function hideAllOverlays(){
+  ['menuOverlay','levelOverlay','shopOverlay','medalsOverlay','pauseOverlay','gameOverOverlay','levelCompleteOverlay']
+    .forEach(id=>document.getElementById(id).classList.add('hidden'));
+}
+function showToast(msg, dur){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(G.toastTimer);
+  G.toastTimer = setTimeout(()=>t.classList.remove('show'), dur||1500);
+}
+function updateHUD(){
+  document.getElementById('hudScore').textContent = Math.floor(G.score);
+  document.getElementById('hudCoins').textContent = G.coins;
+  document.getElementById('hudLives').textContent = G.lives;
+  document.getElementById('hudSpeed').textContent = Math.floor(G.speed * 3.6);
+  document.getElementById('hudNitro').textContent = Math.floor(G.nitro);
+  if(G.mode === 'campaign'){
+    const lv = LEVELS[G.levelIndex];
+    document.getElementById('hudLevel').textContent = `${lv.name} • ${Math.ceil(G.levelTimeLeft)}s • ${Math.floor(G.score)}/${lv.target}`;
+  } else {
+    document.getElementById('hudLevel').textContent = 'Modo Infinito';
+  }
+}
+
+// ============ INÍCIO DE JOGO ============
+function startGame(mode, levelIdx){
+  Audio.init(); Audio.resume();
+  G.mode = mode;
+  G.levelIndex = levelIdx || 0;
+  G.score = 0;
+  G.coins = 0;
+  G.distance = 0;
+  G.time = 0;
+  G.levelCrashes = 0;
+  G.nitro = 0;
+  G.nitroActive = false;
+  G.shake = 0;
+  G.invulnTimer = 0;
+  G.particles = [];
+  G.traffic = [];
+  G.pickups = [];
+  G.roadOffset = 0;
+  G.spawnTimer = 0;
+  G.pickupTimer = 0;
+  G.speed = 0;
+  G.maxSpeed = 0;
+  G.player.x = W/2;
+  G.player.y = H - 140;
+  G.player.vx = 0;
+  G.player.targetX = W/2;
+
+  const diff = DIFFS[G.diff];
+  G.lives = diff.lives + getUpgrade('shield');
+
+  if(mode === 'campaign'){
+    const lv = LEVELS[G.levelIndex];
+    G.levelTarget = lv.target;
+    G.levelTimeLeft = lv.time;
+    G.levelTrafficMul = lv.traffic;
+    G.levelSpeedMul = lv.speed;
+  } else {
+    G.levelTarget = 0;
+    G.levelTimeLeft = 0;
+    G.levelTrafficMul = 1;
+    G.levelSpeedMul = 1;
+  }
+
+  G.state = 'playing';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('pauseBtn').style.display = 'block';
+  hideAllOverlays();
+  updateHUD();
+  G.lastFrame = performance.now();
+}
+
+function restartGame(){
+  if(G.mode === 'campaign') startGame('campaign', G.levelIndex);
+  else startGame('endless');
+}
+
+function pauseGame(){
+  if(G.state !== 'playing') return;
+  G.state = 'paused';
+  document.getElementById('pauseOverlay').classList.remove('hidden');
+}
+function resumeGame(){
+  if(G.state !== 'paused') return;
+  G.state = 'playing';
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  G.lastFrame = performance.now();
+}
+
+function goToMenu(){
+  G.state = 'menu';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('pauseBtn').style.display = 'none';
+  hideAllOverlays();
+  document.getElementById('menuOverlay').classList.remove('hidden');
+  refreshMenu();
+}
+
+function refreshMenu(){
+  document.getElementById('menuBest').textContent = G.best;
+  document.getElementById('menuCoins').textContent = G.totalCoins;
+  document.getElementById('menuMedals').textContent = G.medals.length + '/' + MEDALS.length;
+  document.querySelectorAll('.diffBtn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.diff === G.diff);
+  });
+}
+
+function gameOver(){
+  G.state = 'gameover';
+  Audio.gameOver();
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('pauseBtn').style.display = 'none';
+  document.getElementById('goScore').textContent = Math.floor(G.score);
+  document.getElementById('goCoins').textContent = G.coins;
+  document.getElementById('goDist').textContent = Math.floor(G.distance) + 'm';
+  document.getElementById('goTitle').textContent = G.mode==='campaign' ? '💥 NÍVEL FALHADO' : '💥 FIM DE JOGO';
+
+  const earned = [];
+  if(!G.medals.includes('first_run')){ G.medals.push('first_run'); earned.push('first_run'); }
+  if(G.score >= 1000 && !G.medals.includes('score_1000')){ G.medals.push('score_1000'); earned.push('score_1000'); }
+  if(G.score >= 5000 && !G.medals.includes('score_5000')){ G.medals.push('score_5000'); earned.push('score_5000'); }
+  if(G.totalCoins + G.coins >= 100 && !G.medals.includes('coins_100')){ G.medals.push('coins_100'); earned.push('coins_100'); }
+  if(G.mode==='endless' && G.score >= 2000 && !G.medals.includes('endless_200

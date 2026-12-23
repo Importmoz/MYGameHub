@@ -1,0 +1,19 @@
+[Unit]
+Description=Arcade Hub VPS - Servidor de Jogos e Catálogo
+After=network.target
+
+[Service]
+Type=simple
+# Altere o utilizador e o caminho conforme a sua VPS:
+User=ubuntu
+WorkingDirectory=/opt/game-hub-vps
+ExecStart=/usr/bin/node /opt/game-hub-vps/server.js
+Restart=always
+RestartSec=3
+Environment=PORT=3000
+Environment=HOST=0.0.0.0
+# Defina um PIN para proteger o envio/remoção de jogos no painel:
+Environment=ADMIN_PIN=troque-este-pin-secreto
+
+[Install]
+WantedBy=multi-user.target

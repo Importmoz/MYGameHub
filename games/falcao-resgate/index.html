@@ -1,0 +1,2480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Falcão Resgate — Helicóptero Tático</title>
+<style>
+  :root {
+    --bg-dark: #0a0f18;
+    --panel: rgba(13, 21, 34, 0.92);
+    --panel-border: rgba(88, 166, 255, 0.28);
+    --accent: #f59e0b;
+    --accent-2: #38bdf8;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: var(--bg-dark); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+  #gameCanvas {
+    display: block; width: 100vw; height: 100vh;
+    cursor: crosshair;
+  }
+  /* HUD */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    pointer-events: none; z-index: 10;
+    display: none; padding: 10px 14px;
+    justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .hud-group {
+    display: flex; flex-direction: column; gap: 6px;
+    background: rgba(10, 16, 28, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px; padding: 8px 12px;
+    backdrop-filter: blur(4px);
+    min-width: 195px;
+  }
+  .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
+  .bar-wrap { flex: 1; height: 9px; background: rgba(255,255,255,0.12); border-radius: 5px; overflow: hidden; min-width: 90px; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.1s linear; }
+  .bar-hp { background: linear-gradient(90deg, #ef4444, #22c55e); }
+  .bar-fuel { background: linear-gradient(90deg, #f97316, #facc15); }
+  .hud-center {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    background: rgba(10, 16, 28, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px; padding: 6px 14px;
+  }
+  .hud-title { font-size: 13px; font-weight: 800; letter-spacing: 0.6px; color: var(--accent); text-transform: uppercase; }
+  .hud-stats { display: flex; gap: 14px; font-size: 13px; font-weight: 700; }
+  .hud-stats span b { color: #38bdf8; }
+  .hud-right {
+    display: flex; align-items: center; gap: 8px; pointer-events: auto;
+  }
+  .icon-btn {
+    background: rgba(15, 23, 42, 0.85); color: var(--text);
+    border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 8px;
+    padding: 8px 11px; font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: transform 0.1s, background 0.15s, border-color 0.15s;
+  }
+  .icon-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: var(--accent); transform: translateY(-1px); }
+  .icon-btn:active { transform: scale(0.96); }
+
+  #controlsHint {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(10, 16, 28, 0.72); border: 1px solid rgba(148,163,184,0.2);
+    border-radius: 8px; padding: 5px 12px; font-size: 11px; color: #cbd5e1;
+    pointer-events: none; z-index: 10; display: none; white-space: nowrap;
+  }
+  #controlsHint b { color: var(--accent); }
+
+  #warningBanner {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+    background: rgba(220, 38, 38, 0.9); color: #fff;
+    border: 2px solid #fca5a5; border-radius: 8px;
+    padding: 6px 16px; font-size: 14px; font-weight: 800; letter-spacing: 1px;
+    z-index: 12; display: none; pointer-events: none;
+    animation: pulseWarn 0.45s infinite alternate;
+  }
+  @keyframes pulseWarn { from { opacity: 0.7; transform: translateX(-50%) scale(0.98); } to { opacity: 1; transform: translateX(-50%) scale(1.04); } }
+
+  /* OVERLAYS / MODALS */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    background: radial-gradient(circle at 50% 35%, rgba(15, 28, 48, 0.82), rgba(5, 9, 16, 0.94));
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.active { display: flex; }
+  .card {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 16px; padding: 24px 28px; width: 100%; max-width: 780px;
+    max-height: 92vh; overflow-y: auto;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  }
+  .card-sm { max-width: 480px; text-align: center; }
+  .logo-title {
+    font-size: clamp(28px, 4.5vw, 44px); font-weight: 900; letter-spacing: 1.5px;
+    text-align: center; text-transform: uppercase;
+    background: linear-gradient(135deg, #fde047 0%, #f59e0b 45%, #38bdf8 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+  .logo-sub {
+    text-align: center; color: var(--muted); font-size: 13px; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 18px;
+  }
+  .coin-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde047; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 14px;
+  }
+  .diff-row {
+    display: flex; justify-content: center; gap: 8px; margin: 14px 0 18px;
+  }
+  .diff-btn {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3);
+    background: rgba(15, 23, 42, 0.8); color: var(--muted); font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .diff-btn.active {
+    background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #fff;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  }
+  .menu-actions {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;
+  }
+  .btn {
+    padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    color: #fff; font-weight: 800; font-size: 14px; letter-spacing: 0.4px;
+    cursor: pointer; transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:hover { transform: translateY(-2px); border-color: #38bdf8; box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #fde047; color: #0a0f18;
+  }
+  .btn-primary:hover { border-color: #fff; box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35); }
+  .btn-cyan {
+    background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #38bdf8;
+  }
+  .btn-danger {
+    background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #f87171;
+  }
+  .btn-full { grid-column: span 2; }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(148,163,184,0.2);
+  }
+  .section-head h2 { font-size: 20px; color: var(--accent); }
+  .mission-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px;
+  }
+  .mission-card {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148,163,184,0.25);
+    border-radius: 10px; padding: 12px; cursor: pointer; text-align: left;
+    transition: all 0.15s; display: flex; flex-direction: column; gap: 5px;
+  }
+  .mission-card:hover { border-color: var(--accent); transform: translateY(-2px); background: rgba(30, 41, 59, 0.9); }
+  .mission-card .m-num { font-size: 11px; color: #38bdf8; font-weight: 800; text-transform: uppercase; }
+  .mission-card .m-name { font-size: 14px; font-weight: 800; color: #fff; }
+  .mission-card .m-desc { font-size: 11px; color: var(--muted); line-height: 1.3; }
+  .mission-card .m-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 12px; }
+
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .shop-item {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148,163,184,0.22);
+    border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .shop-item h4 { font-size: 14px; color: #fff; display: flex; justify-content: space-between; }
+  .shop-item p { font-size: 11px; color: var(--muted); }
+  .lvl-dots { display: flex; gap: 4px; margin: 2px 0; }
+  .lvl-dot { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); }
+  .lvl-dot.on { background: #38bdf8; }
+  .skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+  .skin-card {
+    background: rgba(15, 23, 42, 0.85); border: 2px solid rgba(148,163,184,0.22);
+    border-radius: 10px; padding: 10px; text-align: center; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .skin-card.equipped { border-color: #22c55e; box-shadow: 0 0 12px rgba(34,197,94,0.25); }
+  .skin-swatch { height: 28px; border-radius: 6px; margin-bottom: 6px; border: 1px solid rgba(255,255,255,0.2); }
+
+  table.rec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.rec-table th, table.rec-table td {
+    padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.15); text-align: left;
+  }
+  table.rec-table th { color: var(--accent); font-size: 12px; text-transform: uppercase; }
+  .result-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0;
+  }
+  .stat-box {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148,163,184,0.2);
+    border-radius: 10px; padding: 10px;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .stat-box .val { font-size: 20px; font-weight: 800; color: #fff; margin-top: 2px; }
+  .medal-big { font-size: 46px; margin: 4px 0; }
+  .footer-info { text-align: center; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  @media (max-width: 640px) {
+    .hud-group { min-width: 140px; padding: 6px 8px; }
+    .menu-actions { grid-template-columns: 1fr; }
+    .btn-full { grid-column: span 1; }
+    #controlsHint { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- TOP HUD -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-row">
+      <span>🛡️ BLINDAGEM</span>
+      <div class="bar-wrap"><div id="hpBar" class="bar-fill bar-hp" style="width:100%"></div></div>
+      <span id="hpText">100%</span>
+    </div>
+    <div class="hud-row">
+      <span>⛽ COMBUSTÍVEL</span>
+      <div class="bar-wrap"><div id="fuelBar" class="bar-fill bar-fuel" style="width:100%"></div></div>
+      <span id="fuelText">100%</span>
+    </div>
+    <div class="hud-row">
+      <span>🔥 FLARES: <b id="flareText" style="color:#fde047">4</b></span>
+      <span>🪝 GUINCHO: <b id="winchText" style="color:#38bdf8">RECOLHIDO</b></span>
+    </div>
+  </div>
+
+  <div class="hud-center">
+    <div id="hudMission" class="hud-title">MISSÃO 1 — VALE SEGURO</div>
+    <div class="hud-stats">
+      <span>🧍 CABINE: <b id="cabinText">0/3</b></span>
+      <span>✅ SALVOS: <b id="savedText">0/5</b></span>
+      <span>⭐ PTS: <b id="scoreText">0</b></span>
+      <span>⏱️ <b id="timeText">00:00</b></span>
+    </div>
+  </div>
+
+  <div class="hud-right">
+    <button id="btnMute" class="icon-btn" title="Alternar Áudio">🔊</button>
+    <button id="btnPause" class="icon-btn" title="Pausar (ESC / P)">⏸️</button>
+  </div>
+</div>
+
+<div id="warningBanner">⚠️ ALERTA DE MÍSSIL SAM! SOLTE FLARES [Q / BOTÃO DIR] ⚠️</div>
+
+<div id="controlsHint">
+  <b>W/↑</b> Subir &nbsp;|&nbsp; <b>A/D</b> Inclinar &nbsp;|&nbsp; <b>S/↓</b> Descer &nbsp;|&nbsp; <b>E / Shift</b> Guincho &nbsp;|&nbsp; <b>Espaço / Clique Esq</b> Canhão &nbsp;|&nbsp; <b>Q / Clique Dir</b> Flares &nbsp;|&nbsp; <b>P/ESC</b> Pausar
+</div>
+
+<!-- MAIN MENU OVERLAY -->
+<div id="menuOverlay" class="overlay active">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span class="coin-pill">🪙 <span id="menuCoins">0</span> Moedas</span>
+      <button id="menuMuteBtn" class="icon-btn">🔊 Som</button>
+    </div>
+    <div class="logo-title">🚁 FALCÃO RESGATE</div>
+    <div class="logo-sub">Helicóptero Tático de Extração &amp; Combate</div>
+
+    <div class="diff-row">
+      <button class="diff-btn" data-diff="facil">Fácil</button>
+      <button class="diff-btn active" data-diff="normal">Normal</button>
+      <button class="diff-btn" data-diff="dificil">Difícil</button>
+    </div>
+
+    <div class="menu-actions">
+      <button id="btnQuickPlay" class="btn btn-primary btn-full">🚀 JOGAR PRÓXIMA MISSÃO</button>
+      <button id="btnMissions" class="btn btn-cyan">🗺️ 8 MISSÕES DE RESGATE</button>
+      <button id="btnEndless" class="btn">♾️ MODO INFINITO</button>
+      <button id="btnHangar" class="btn">🔧 HANGAR &amp; LOJA</button>
+      <button id="btnRecords" class="btn">🏆 RECORDES</button>
+    </div>
+
+    <div class="footer-info">
+      Suporte completo: Teclado (WASD/Setas + Espaço/E/Q) • Mouse (Mira + Canhão/Flares) • Controle Gamepad
+    </div>
+  </div>
+</div>
+
+<!-- MISSIONS OVERLAY -->
+<div id="missionsOverlay" class="overlay">
+  <div class="card">
+    <div class="section-head">
+      <h2>🗺️ Selecionar Missão de Resgate</h2>
+      <button class="icon-btn" onclick="showOverlay('menuOverlay')">⬅️ Voltar</button>
+    </div>
+    <div id="missionGrid" class="mission-grid"></div>
+  </div>
+</div>
+
+<!-- HANGAR / SHOP OVERLAY -->
+<div id="hangarOverlay" class="overlay">
+  <div class="card">
+    <div class="section-head">
+      <h2>🔧 Hangar &amp; Melhorias</h2>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span class="coin-pill">🪙 <span id="shopCoins">0</span></span>
+        <button class="icon-btn" onclick="showOverlay('menuOverlay')">⬅️ Voltar</button>
+      </div>
+    </div>
+    <div id="upgradeGrid" class="shop-grid"></div>
+    <h3 style="font-size:15px; color:#38bdf8; margin-bottom:10px;">🎨 Pinturas do Helicóptero</h3>
+    <div id="skinGrid" class="skin-grid"></div>
+  </div>
+</div>
+
+<!-- RECORDS OVERLAY -->
+<div id="recordsOverlay" class="overlay">
+  <div class="card">
+    <div class="section-head">
+      <h2>🏆 Recordes &amp; Medalhas</h2>
+      <button class="icon-btn" onclick="showOverlay('menuOverlay')">⬅️ Voltar</button>
+    </div>
+    <table class="rec-table">
+      <thead>
+        <tr><th>Missão / Modo</th><th>Medalha</th><th>Melhor Pontuação</th><th>Melhor Tempo</th></tr>
+      </thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAUSE OVERLAY -->
+<div id="pauseOverlay" class="overlay">
+  <div class="card card-sm">
+    <h2 style="font-size:26px; color:var(--accent); margin-bottom:10px;">⏸️ JOGO PAUSADO</h2>
+    <p style="color:var(--muted); font-size:13px; margin-bottom:18px;">Pressione ESC ou P para continuar a operação.</p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button id="btnResume" class="btn btn-primary">▶️ CONTINUAR</button>
+      <button id="btnRestart" class="btn btn-cyan">🔄 REINICIAR MISSÃO</button>
+      <button id="btnToMenu" class="btn btn-danger">🏠 MENU PRINCIPAL</button>
+    </div>
+  </div>
+</div>
+
+<!-- END / RESULT OVERLAY -->
+<div id="resultOverlay" class="overlay">
+  <div class="card card-sm">
+    <div id="resMedal" class="medal-big">🥇</div>
+    <h2 id="resTitle" style="font-size:24px; color:var(--accent);">MISSÃO CUMPRIDA!</h2>
+    <p id="resSub" style="color:var(--muted); font-size:13px; margin-top:4px;"></p>
+    <div class="result-grid">
+      <div class="stat-box"><div class="lbl">Pontuação</div><div id="resScore" class="val">0</div></div>
+      <div class="stat-box"><div class="lbl">Tempo</div><div id="resTime" class="val">00:00</div></div>
+      <div class="stat-box"><div class="lbl">Resgatados</div><div id="resSaved" class="val">0</div></div>
+      <div class="stat-box"><div class="lbl">Moedas Ganhas</div><div id="resCoins" class="val" style="color:#fde047">+0</div></div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button id="btnNextMission" class="btn btn-primary">➡️ PRÓXIMA MISSÃO</button>
+      <button id="btnRetry" class="btn btn-cyan">🔄 JOGAR NOVAMENTE</button>
+      <button id="btnResMenu" class="btn">🏠 MENU PRINCIPAL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== STORAGE & PROGRESSION ====================
+  const SAVE_KEY = 'falcao_resgate_save_v1';
+  const DEFAULT_SAVE = {
+    coins: 120,
+    difficulty: 'normal',
+    unlockedMission: 0,
+    upgrades: { rotor: 0, armor: 0, cabin: 0, winch: 0, cannon: 0 },
+    skinsUnlocked: ['orange'],
+    equippedSkin: 'orange',
+    records: {}, // key: 'm0'..'m7' or 'endless' -> { score, time, medal, rescued }
+    muted: false
+  };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+      const parsed = JSON.parse(raw);
+      return {
+        ...JSON.parse(JSON.stringify(DEFAULT_SAVE)),
+        ...parsed,
+        upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades || {}) },
+        records: { ...(parsed.records || {}) },
+        skinsUnlocked: Array.isArray(parsed.skinsUnlocked) ? parsed.skinsUnlocked : ['orange']
+      };
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+    }
+  }
+
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+  }
+
+  let saveData = loadSave();
+
+  // ==================== SKINS & UPGRADES ====================
+  const SKINS = [
+    { id: 'orange', name: 'Resgate Laranja', cost: 0, body: '#f97316', accent: '#f8fafc', stripe: '#dc2626', glass: '#38bdf8' },
+    { id: 'olive', name: 'Tático Oliva', cost: 250, body: '#4d5d3b', accent: '#a3b18a', stripe: '#facc15', glass: '#94a3b8' },
+    { id: 'coast', name: 'Guarda Costeira Azul', cost: 400, body: '#1d4ed8', accent: '#f8fafc', stripe: '#ef4444', glass: '#7dd3fc' },
+    { id: 'stealth', name: 'Furtivo Negro', cost: 650, body: '#1e293b', accent: '#0f172a', stripe: '#22d3ee', glass: '#06b6d4' }
+  ];
+
+  const UPGRADE_DEFS = [
+    { id: 'rotor', name: 'Rotor & Velocidade', desc: 'Mais empuxo, aceleração e estabilidade.', max: 5, baseCost: 90, step: 80 },
+    { id: 'armor', name: 'Blindagem Reforçada', desc: 'Aumenta a vida máxima do helicóptero.', max: 5, baseCost: 100, step: 85 },
+    { id: 'cabin', name: 'Capacidade da Cabine', desc: 'Transporta mais sobreviventes por viagem.', max: 4, baseCost: 140, step: 120 },
+    { id: 'winch', name: 'Guincho Rápido', desc: 'Guincho mais veloz e maior raio de captura.', max: 5, baseCost: 85, step: 75 },
+    { id: 'cannon', name: 'Canhão & Flares', desc: 'Maior cadência, dano e carga de flares.', max: 5, baseCost: 110, step: 95 }
+  ];
+
+  // ==================== 8 MISSIONS ====================
+  const MISSIONS = [
+    {
+      id: 0, name: 'Vale Seguro', desc: 'Dia claro nas montanhas. Treine o guincho e neutralize baterias AA leves.',
+      sky: 'day', weather: 'clear', wind: 8, worldW: 5130,
+      survivors: 9, aa: 4, sam: 0, gunships: 0, depots: 2,
+      terrainAmp: 110, water: false, parTime: 157, reward: 180
+    },
+    {
+      id: 1, name: 'Porto Cercado', desc: 'Entardecer no litoral. Cuidado com o lançador SAM próximo às docas.',
+      sky: 'dusk', weather: 'clear', wind: 14, worldW: 5805,
+      survivors: 11, aa: 5, sam: 1, gunships: 0, depots: 2,
+      terrainAmp: 95, water: true, parTime: 194, reward: 255
+    },
+    {
+      id: 2, name: 'Tempestade na Ilha', desc: 'Chuva forte, vento lateral e relâmpagos sobre o arquipélago.',
+      sky: 'storm', weather: 'rain', wind: 36, worldW: 6210,
+      survivors: 13, aa: 5, sam: 2, gunships: 0, depots: 3,
+      terrainAmp: 120, water: true, parTime: 231, reward: 330
+    },
+    {
+      id: 3, name: 'Desfiladeiro Vermelho', desc: 'Cânions profundos ao pôr do sol com patrulha aérea inimiga.',
+      sky: 'sunset', weather: 'clear', wind: 18, worldW: 6615,
+      survivors: 14, aa: 6, sam: 2, gunships: 1, depots: 3,
+      terrainAmp: 165, water: false, parTime: 259, reward: 405
+    },
+    {
+      id: 4, name: 'Base em Chamas', desc: 'Evacue soldados sob fogo pesado em uma base tomada pelo incêndio.',
+      sky: 'fire', weather: 'embers', wind: 22, worldW: 7020,
+      survivors: 16, aa: 7, sam: 2, gunships: 2, depots: 3,
+      terrainAmp: 125, water: false, parTime: 296, reward: 495
+    },
+    {
+      id: 5, name: 'Nevoeiro Ártico', desc: 'Nevasca e montanhas geladas. Use o radar para localizar os sobreviventes.',
+      sky: 'arctic', weather: 'snow', wind: 30, worldW: 7290,
+      survivors: 18, aa: 6, sam: 3, gunships: 2, depots: 4,
+      terrainAmp: 155, water: true, parTime: 324, reward: 585
+    },
+    {
+      id: 6, name: 'Noite de Extração', desc: 'Operação noturna tática. Use seu holofote para encontrar a equipe.',
+      sky: 'night', weather: 'clear', wind: 16, worldW: 7560,
+      survivors: 20, aa: 7, sam: 4, gunships: 2, depots: 4,
+      terrainAmp: 145, water: false, parTime: 361, reward: 690
+    },
+    {
+      id: 7, name: 'Operação Falcão Supremo', desc: 'Tempestade noturna total. Todas as defesas inimigas em alerta máximo!',
+      sky: 'nightstorm', weather: 'rain', wind: 42, worldW: 8370,
+      survivors: 22, aa: 8, sam: 5, gunships: 3, depots: 5,
+      terrainAmp: 175, water: true, parTime: 407, reward: 900
+    }
+  ];
+
+const __HUB_DUR = (() => {
+  try { return localStorage.getItem('arcade_hub_duration') || 'normal'; } catch (e) { return 'normal'; }
+})();
+const __HUB_MULT = __HUB_DUR === 'short' ? 1.0 : (__HUB_DUR === 'long' ? 3.0 : 1.9);
+const __HUB_CHAL = (() => { try { return localStorage.getItem('arcade_hub_challenge') || 'veteran'; } catch (e) { return 'veteran'; } })();
+const __HUB_DIFF = __HUB_CHAL === 'nightmare' ? 1.75 : (__HUB_CHAL === 'veteran' ? 1.35 : 1.0);
+
+
+MISSIONS.forEach(m => {
+  m.survivors = Math.max(8, Math.round(m.survivors * __HUB_MULT));
+  m.parTime = Math.max(110, Math.round(m.parTime * __HUB_MULT));
+  m.aa = Math.round((m.aa + 1) * __HUB_DIFF);
+  m.sam = Math.round((m.sam + (__HUB_DIFF > 1.2 ? 1 : 0)) * __HUB_DIFF);
+});
+
+
+
+  const DIFF_MULT = {
+    facil: { enemyDmg: 0.65, enemyFire: 0.72, fuelBurn: 0.75, scoreMult: 0.85, label: 'Fácil' },
+    normal: { enemyDmg: 1.0, enemyFire: 1.0, fuelBurn: 1.0, scoreMult: 1.0, label: 'Normal' },
+    dificil: { enemyDmg: 1.45, enemyFire: 1.35, fuelBurn: 1.25, scoreMult: 1.35, label: 'Difícil' }
+  };
+
+  // ==================== PROCEDURAL WEB AUDIO ====================
+  const AudioSys = {
+    ctx: null,
+    muted: !!saveData.muted,
+    rotorOsc: null,
+    rotorGain: null,
+    rotorLfo: null,
+    rotorLfoGain: null,
+    rotorFilter: null,
+    winchOsc: null,
+    winchGain: null,
+    noiseBuf: null,
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') {
+          try { this.ctx.resume(); } catch (e) {}
+        }
+        return;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        // Noise buffer for explosions/flak/flares
+        const len = this.ctx.sampleRate * 1.5;
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+        // Continuous rotor thump
+        this.rotorOsc = this.ctx.createOscillator();
+        this.rotorOsc.type = 'sawtooth';
+        this.rotorOsc.frequency.value = 48;
+
+        this.rotorFilter = this.ctx.createBiquadFilter();
+        this.rotorFilter.type = 'lowpass';
+        this.rotorFilter.frequency.value = 135;
+
+        this.rotorGain = this.ctx.createGain();
+        this.rotorGain.gain.value = 0;
+
+        this.rotorLfo = this.ctx.createOscillator();
+        this.rotorLfo.type = 'sine';
+        this.rotorLfo.frequency.value = 11;
+        this.rotorLfoGain = this.ctx.createGain();
+        this.rotorLfoGain.gain.value = 0.04;
+
+        this.rotorLfo.connect(this.rotorLfoGain);
+        this.rotorLfoGain.connect(this.rotorGain.gain);
+        this.rotorOsc.connect(this.rotorFilter);
+        this.rotorFilter.connect(this.rotorGain);
+        this.rotorGain.connect(this.ctx.destination);
+        this.rotorOsc.start();
+        this.rotorLfo.start();
+
+        // Winch motor
+        this.winchOsc = this.ctx.createOscillator();
+        this.winchOsc.type = 'triangle';
+        this.winchOsc.frequency.value = 260;
+        this.winchGain = this.ctx.createGain();
+        this.winchGain.gain.value = 0;
+        this.winchOsc.connect(this.winchGain);
+        this.winchGain.connect(this.ctx.destination);
+        this.winchOsc.start();
+      } catch (e) {}
+    },
+
+    setMuted(m) {
+      this.muted = m;
+      saveData.muted = m;
+      persistSave();
+      if (m) this.stopLoops();
+      updateMuteButtons();
+    },
+
+    stopLoops() {
+      try {
+        if (this.rotorGain && this.ctx) this.rotorGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        if (this.winchGain && this.ctx) this.winchGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      } catch (e) {}
+    },
+
+    updateRotor(active, thrustRatio, speedRatio, winchMoving) {
+      if (!this.ctx || this.muted || !active) {
+        this.stopLoops();
+        return;
+      }
+      try {
+        const now = this.ctx.currentTime;
+        const baseGain = 0.045 + thrustRatio * 0.045 + speedRatio * 0.015;
+        this.rotorGain.gain.setTargetAtTime(baseGain, now, 0.06);
+        this.rotorOsc.frequency.setTargetAtTime(42 + thrustRatio * 18 + speedRatio * 8, now, 0.06);
+        this.rotorLfo.frequency.setTargetAtTime(9.5 + thrustRatio * 5.5, now, 0.06);
+        this.rotorFilter.frequency.setTargetAtTime(115 + thrustRatio * 90, now, 0.06);
+
+        if (winchMoving) {
+          this.winchGain.gain.setTargetAtTime(0.035, now, 0.04);
+          this.winchOsc.frequency.setTargetAtTime(winchMoving > 0 ? 290 : 210, now, 0.05);
+        } else {
+          this.winchGain.gain.setTargetAtTime(0, now, 0.04);
+        }
+      } catch (e) {}
+    },
+
+    playShot() {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.setValueAtTime(1200, now); f.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+        src.start(now); src.stop(now + 0.08);
+      } catch (e) {}
+    },
+
+    playFlare() {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.16);
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'highpass'; f.frequency.value = 2400;
+        const gn = this.ctx.createGain();
+        gn.gain.setValueAtTime(0.09, now);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        src.connect(f); f.connect(gn); gn.connect(this.ctx.destination);
+        src.start(now); src.stop(now + 0.36);
+      } catch (e) {}
+    },
+
+    playExplosion(big = false) {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        const dur = big ? 0.65 : 0.32;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(big ? 520 : 750, now);
+        f.frequency.exponentialRampToValueAtTime(55, now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(big ? 0.34 : 0.2, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+        src.start(now); src.stop(now + dur + 0.02);
+      } catch (e) {}
+    },
+
+    playChime(notes = [523, 659, 784], dur = 0.1) {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * dur);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.14, now + i * dur);
+          g.gain.exponentialRampToValueAtTime(0.001, now + (i + 1) * dur + 0.12);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * dur);
+          osc.stop(now + (i + 1) * dur + 0.14);
+        });
+      } catch (e) {}
+    },
+
+    playWarningBeep() {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(980, now);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      } catch (e) {}
+    },
+
+    playClick() {
+      if (!this.ctx || this.muted) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(700, now);
+        osc.frequency.exponentialRampToValueAtTime(400, now + 0.04);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.05);
+      } catch (e) {}
+    }
+  };
+
+  // ==================== CANVAS & STATE ====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = window.innerWidth, H = window.innerHeight;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'ended'
+  let isEndless = false;
+  let currentMissionIdx = 0;
+  let missionCfg = MISSIONS[0];
+
+  // World & entities
+  let worldW = 4000;
+  let waterLevel = 520;
+  let terrainPts = []; // array of heights sampled every 40px
+  const TERRAIN_STEP = 40;
+  let camX = 0, camY = 0;
+  let shakeTime = 0, shakeMag = 0;
+  let lightningAlpha = 0, nextLightning = 4;
+  let weatherParticles = [];
+  let bgStars = [];
+  let clouds = [];
+
+  let heli = null;
+  let helipad = { x: 260, y: 420, w: 130 };
+  let survivors = [];
+  let enemies = [];
+  let depots = [];
+  let bullets = [];
+  let enemyShots = [];
+  let missiles = [];
+  let flares = [];
+  let particles = [];
+  let popups = [];
+
+  let score = 0;
+  let rescuedCount = 0;
+  let targetRescues = 5;
+  let elapsedTime = 0;
+  let warningBeepTimer = 0;
+  let endlessWaveTimer = 0;
+  let endlessWave = 1;
+  let menuAnimTime = 0;
+
+  // ==================== INPUT (KEYBOARD + MOUSE + GAMEPAD) ====================
+  const keys = {};
+  const mouse = { x: W * 0.6, y: H * 0.5, left: false, right: false, active: false };
+  let prevGpPause = false;
+  let prevGpWinch = false;
+  let prevGpFlare = false;
+
+  window.addEventListener('keydown', (e) => {
+    AudioSys.init();
+    const k = e.code;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(k)) e.preventDefault();
+    if (!keys[k]) {
+      if (k === 'Escape' || k === 'KeyP') {
+        if (gameState === 'playing') togglePause();
+        else if (gameState === 'paused') togglePause();
+      }
+      if (gameState === 'playing') {
+        if (k === 'KeyE' || k === 'ShiftLeft' || k === 'ShiftRight') toggleWinch();
+        if (k === 'KeyQ') fireFlare();
+      }
+    }
+    keys[k] = true;
+  });
+
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  canvas.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    AudioSys.init();
+    if (gameState !== 'playing') return;
+    if (e.button === 0) mouse.left = true;
+    if (e.button === 2) { mouse.right = true; fireFlare(); }
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) mouse.left = false;
+    if (e.button === 2) mouse.right = false;
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function pollGamepad() {
+    const out = { thrust: 0, down: 0, tilt: 0, fire: false };
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = pads && pads[0];
+      if (!gp) return out;
+      const axX = Math.abs(gp.axes[0]) > 0.16 ? gp.axes[0] : 0;
+      const axY = Math.abs(gp.axes[1]) > 0.16 ? gp.axes[1] : 0;
+      const dLeft = gp.buttons[14] && gp.buttons[14].pressed ? -1 : 0;
+      const dRight = gp.buttons[15] && gp.buttons[15].pressed ? 1 : 0;
+      const dUp = gp.buttons[12] && gp.buttons[12].pressed ? 1 : 0;
+      const dDown = gp.buttons[13] && gp.buttons[13].pressed ? 1 : 0;
+      const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
+      const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+
+      out.tilt = Math.max(-1, Math.min(1, axX + dLeft + dRight));
+      out.thrust = Math.max(rt, dUp, axY < -0.2 ? -axY : 0);
+      out.down = Math.max(lt, dDown, axY > 0.2 ? axY : 0);
+      out.fire = !!(gp.buttons[0]?.pressed || gp.buttons[5]?.pressed);
+
+      const gpWinch = !!gp.buttons[2]?.pressed;
+      if (gpWinch && !prevGpWinch && gameState === 'playing') toggleWinch();
+      prevGpWinch = gpWinch;
+
+      const gpFlare = !!(gp.buttons[1]?.pressed || gp.buttons[4]?.pressed);
+      if (gpFlare && !prevGpFlare && gameState === 'playing') fireFlare();
+      prevGpFlare = gpFlare;
+
+      const gpPause = !!gp.buttons[9]?.pressed;
+      if (gpPause && !prevGpPause && (gameState === 'playing' || gameState === 'paused')) togglePause();
+      prevGpPause = gpPause;
+    } catch (e) {}
+    return out;
+  }
+
+  // ==================== TERRAIN & WORLD GEN ====================
+  function getTerrainY(x) {
+    if (x <= 0) return terrainPts[0] || 460;
+    const idx = x / TERRAIN_STEP;
+    const i0 = Math.floor(idx);
+    if (i0 >= terrainPts.length - 1) return terrainPts[terrainPts.length - 1] || 460;
+    const t = idx - i0;
+    return terrainPts[i0] * (1 - t) + terrainPts[i0 + 1] * t;
+  }
+
+  function generateWorld(cfg) {
+    worldW = cfg.worldW;
+    const baseGround = Math.max(460, H * 0.78);
+    waterLevel = baseGround + 28;
+    const count = Math.ceil(worldW / TERRAIN_STEP) + 2;
+    terrainPts = new Array(count);
+
+    const seed = (cfg.id + 1) * 13.7;
+    for (let i = 0; i < count; i++) {
+      const x = i * TERRAIN_STEP;
+      if (x < 430) {
+        // Flat base helipad plateau
+        terrainPts[i] = baseGround - 35;
+      } else {
+        const n1 = Math.sin(x * 0.0022 + seed) * cfg.terrainAmp * 0.55;
+        const n2 = Math.sin(x * 0.0057 + seed * 2.1) * cfg.terrainAmp * 0.3;
+        const n3 = Math.cos(x * 0.013 + seed * 0.7) * cfg.terrainAmp * 0.15;
+        let y = baseGround - 25 + n1 + n2 + n3;
+        // Blend smoothly out of helipad
+        if (x < 620) {
+          const b = (x - 430) / 190;
+          y = (baseGround - 35) * (1 - b) + y * b;
+        }
+        if (cfg.water) {
+          y = Math.min(waterLevel + 45, Math.max(baseGround - cfg.terrainAmp - 40, y));
+        } else {
+          y = Math.min(baseGround + 35, Math.max(baseGround - cfg.terrainAmp - 50, y));
+        }
+        terrainPts[i] = y;
+      }
+    }
+
+    helipad = { x: 250, y: getTerrainY(250), w: 140 };
+
+    // Stars & clouds
+    bgStars = [];
+    for (let i = 0; i < 90; i++) {
+      bgStars.push({ x: Math.random() * 2000, y: Math.random() * 420, r: Math.random() * 1.6 + 0.5, tw: Math.random() * 6 });
+    }
+    clouds = [];
+    for (let i = 0; i < 18; i++) {
+      clouds.push({ x: Math.random() * worldW, y: 40 + Math.random() * 190, w: 90 + Math.random() * 120, s: 6 + Math.random() * 14 });
+    }
+    weatherParticles = [];
+    const wCount = cfg.weather === 'rain' ? 150 : cfg.weather === 'snow' ? 110 : cfg.weather === 'embers' ? 75 : 0;
+    for (let i = 0; i < wCount; i++) {
+      weatherParticles.push({
+        x: Math.random() * W, y: Math.random() * H,
+        v: cfg.weather === 'rain' ? (420 + Math.random() * 220) : (45 + Math.random() * 60),
+        sz: cfg.weather === 'rain' ? 12 : (2 + Math.random() * 2.5)
+      });
+    }
+  }
+
+  function findSafeLandX(minX, maxX) {
+    for (let tries = 0; tries < 25; tries++) {
+      const x = minX + Math.random() * (maxX - minX);
+      const y = getTerrainY(x);
+      if (!missionCfg.water || y < waterLevel - 14) return x;
+    }
+    return minX + Math.random() * (maxX - minX);
+  }
+
+  function spawnEntities(cfg) {
+    survivors = [];
+    enemies = [];
+    depots = [];
+    bullets = [];
+    enemyShots = [];
+    missiles = [];
+    flares = [];
+    particles = [];
+    popups = [];
+
+    // Survivors distributed across the map
+    const survCount = isEndless ? 6 : cfg.survivors;
+    for (let i = 0; i < survCount; i++) {
+      const segStart = 680 + (i / survCount) * (worldW - 950);
+      const segEnd = segStart + (worldW - 950) / survCount;
+      const sx = findSafeLandX(segStart, Math.min(worldW - 180, segEnd));
+      const sy = Math.min(getTerrainY(sx), missionCfg.water ? waterLevel - 6 : 9999);
+      survivors.push({
+        x: sx, y: sy,
+        type: (cfg.id >= 4 && i % 2 === 0) ? 'soldier' : 'civilian',
+        state: 'waiting', // 'waiting' | 'hooked' | 'rescued'
+        wavePhase: Math.random() * Math.PI * 2,
+        smokeTimer: Math.random() * 0.5
+      });
+    }
+
+    // AA Batteries
+    for (let i = 0; i < cfg.aa; i++) {
+      const ex = findSafeLandX(820 + i * ((worldW - 1100) / Math.max(1, cfg.aa)), Math.min(worldW - 200, 1100 + i * ((worldW - 1100) / Math.max(1, cfg.aa))));
+      const ey = Math.min(getTerrainY(ex), missionCfg.water ? waterLevel - 8 : 9999);
+      enemies.push({
+        kind: 'aa', x: ex, y: ey, hp: 55, maxHp: 55,
+        angle: -Math.PI / 2, fireCd: 1.5 + Math.random() * 1.5, alive: true
+      });
+    }
+
+    // SAM Launchers
+    for (let i = 0; i < cfg.sam; i++) {
+      const ex = findSafeLandX(1250 + i * ((worldW - 1550) / Math.max(1, cfg.sam)), Math.min(worldW - 180, 1550 + i * ((worldW - 1550) / Math.max(1, cfg.sam))));
+      const ey = Math.min(getTerrainY(ex), missionCfg.water ? waterLevel - 8 : 9999);
+      enemies.push({
+        kind: 'sam', x: ex, y: ey, hp: 70, maxHp: 70,
+        angle: -Math.PI / 2, fireCd: 3.0 + Math.random() * 2.5, alive: true
+      });
+    }
+
+    // Enemy Gunships
+    for (let i = 0; i < cfg.gunships; i++) {
+      const ex = 1500 + i * ((worldW - 1800) / Math.max(1, cfg.gunships));
+      enemies.push({
+        kind: 'gunship', x: ex, y: 150 + Math.random() * 120,
+        vx: 0, vy: 0, patrolX: ex, hp: 90, maxHp: 90,
+        facing: -1, rotor: 0, fireCd: 2.0 + Math.random() * 1.5, alive: true
+      });
+    }
+
+    // Fuel & Ammo Depots
+    for (let i = 0; i < cfg.depots; i++) {
+      const dx = findSafeLandX(950 + i * ((worldW - 1300) / Math.max(1, cfg.depots)), Math.min(worldW - 220, 1250 + i * ((worldW - 1300) / Math.max(1, cfg.depots))));
+      const dy = Math.min(getTerrainY(dx), missionCfg.water ? waterLevel - 8 : 9999);
+      depots.push({ x: dx, y: dy, used: false, respawnTimer: 0 });
+    }
+  }
+
+  function createHeli() {
+    const u = saveData.upgrades;
+    const maxHp = 100 + u.armor * 26;
+    const cabinCap = 3 + u.cabin;
+    const maxFlares = 4 + Math.floor(u.cannon * 0.8);
+    return {
+      x: helipad.x,
+      y: helipad.y - 24,
+      vx: 0, vy: 0,
+      tilt: 0,
+      facing: 1,
+      rotorAngle: 0,
+      hp: maxHp, maxHp,
+      fuel: 100, maxFuel: 100,
+      flares: maxFlares, maxFlares,
+      cabin: 0, cabinCap,
+      fireCd: 0,
+      flareCd: 0,
+      invuln: 0,
+      onPad: true,
+      winchDeployed: false,
+      winchLen: 0,
+      winchMax: 125 + u.winch * 14,
+      winchAngle: 0,
+      winchAngVel: 0,
+      hookedSurvivor: null,
+      thrustPower: 430 + u.rotor * 34,
+      horizAccel: 420 + u.rotor * 42,
+      maxVx: 330 + u.rotor * 32,
+      winchSpeed: 105 + u.winch * 22,
+      hookRadius: 28 + u.winch * 5,
+      cannonRate: Math.max(0.08, 0.16 - u.cannon * 0.015),
+      cannonDmg: 18 + u.cannon * 5
+    };
+  }
+
+  // ==================== START / PAUSE / END ====================
+  function startMission(idx, endlessMode = false) {
+    AudioSys.init();
+    isEndless = endlessMode;
+    currentMissionIdx = endlessMode ? 2 : idx;
+    missionCfg = endlessMode ? {
+      id: 99, name: 'Modo Infinito', desc: 'Resgate contínuo!',
+      sky: 'dusk', weather: 'clear', wind: 18, worldW: 5200,
+      survivors: 6, aa: 3, sam: 2, gunships: 1, depots: 3,
+      terrainAmp: 135, water: true, parTime: 999, reward: 0
+    } : MISSIONS[idx];
+
+    generateWorld(missionCfg);
+    spawnEntities(missionCfg);
+    heli = createHeli();
+    camX = 0; camY = 0;
+    score = 0;
+    rescuedCount = 0;
+    targetRescues = isEndless ? 9999 : missionCfg.survivors;
+    elapsedTime = 0;
+    endlessWave = 1;
+    endlessWaveTimer = 18;
+    shakeTime = 0;
+
+    gameState = 'playing';
+    hideAllOverlays();
+    document.getElementById('hud').style.display = 'flex';
+    document.getElementById('controlsHint').style.display = 'block';
+    document.getElementById('hudMission').textContent = isEndless
+      ? '♾️ MODO INFINITO — ONDA 1'
+      : `MISSÃO ${idx + 1} — ${missionCfg.name.toUpperCase()}`;
+    updateHud();
+    addPopup(heli.x, heli.y - 45, isEndless ? 'RESGATE CONTÍNUO!' : 'DECOLAGEM AUTORIZADA!', '#38bdf8');
+    AudioSys.playChime([440, 554, 659], 0.08);
+  }
+
+  function togglePause() {
+    if (gameState === 'playing') {
+      gameState = 'paused';
+      AudioSys.stopLoops();
+      showOverlay('pauseOverlay');
+    } else if (gameState === 'paused') {
+      gameState = 'playing';
+      hideAllOverlays();
+    }
+  }
+
+  function finishGame(victory, reason) {
+    if (gameState === 'ended') return;
+    gameState = 'ended';
+    AudioSys.stopLoops();
+    document.getElementById('warningBanner').style.display = 'none';
+
+    const diff = DIFF_MULT[saveData.difficulty] || DIFF_MULT.normal;
+    if (victory) {
+      const timeBonus = Math.max(0, Math.floor((missionCfg.parTime - elapsedTime) * 12));
+      const hpBonus = Math.floor((heli.hp / heli.maxHp) * 400);
+      score = Math.floor((score + timeBonus + hpBonus) * diff.scoreMult);
+    } else {
+      score = Math.floor(score * diff.scoreMult);
+    }
+
+    let medal = '—';
+    if (victory) {
+      if (elapsedTime <= missionCfg.parTime && heli.hp >= heli.maxHp * 0.6) medal = '🥇 Ouro';
+      else if (elapsedTime <= missionCfg.parTime * 1.35) medal = '🥈 Prata';
+      else medal = '🥉 Bronze';
+    } else if (isEndless && rescuedCount >= 10) {
+      medal = rescuedCount >= 25 ? '🥇 Ouro' : rescuedCount >= 16 ? '🥈 Prata' : '🥉 Bronze';
+    }
+
+    const coinsEarned = victory
+      ? Math.floor((missionCfg.reward + rescuedCount * 22 + (medal.includes('Ouro') ? 80 : 0)) * diff.scoreMult)
+      : Math.floor(rescuedCount * 18 + score * 0.02);
+
+    saveData.coins += coinsEarned;
+    if (victory && !isEndless && currentMissionIdx + 1 > saveData.unlockedMission && currentMissionIdx + 1 < MISSIONS.length) {
+      saveData.unlockedMission = currentMissionIdx + 1;
+    }
+
+    // Save record
+    const recKey = isEndless ? 'endless' : ('m' + currentMissionIdx);
+    const prev = saveData.records[recKey];
+    const rankVal = (m) => m.includes('Ouro') ? 3 : m.includes('Prata') ? 2 : m.includes('Bronze') ? 1 : 0;
+    if (!prev || score > prev.score || (victory && (!prev.time || elapsedTime < prev.time))) {
+      saveData.records[recKey] = {
+        score: Math.max(score, prev ? prev.score : 0),
+        time: victory ? (prev && prev.time ? Math.min(elapsedTime, prev.time) : elapsedTime) : (prev ? prev.time : elapsedTime),
+        medal: rankVal(medal) >= rankVal(prev ? prev.medal : '') ? medal : prev.medal,
+        rescued: Math.max(rescuedCount, prev ? (prev.rescued || 0) : 0)
+      };
+    }
+    persistSave();
+
+    // Populate Result UI
+    document.getElementById('resMedal').textContent = medal === '—' ? '💥' : medal.split(' ')[0];
+    document.getElementById('resTitle').textContent = victory
+      ? 'MISSÃO CUMPRIDA!'
+      : (isEndless ? 'OPERAÇÃO ENCERRADA' : 'HELICÓPTERO ABATIDO');
+    document.getElementById('resTitle').style.color = victory ? '#22c55e' : '#ef4444';
+    document.getElementById('resSub').textContent = reason || (victory ? `Medalha conquistada: ${medal}` : 'Tente aprimorar o Falcão no Hangar!');
+    document.getElementById('resScore').textContent = score.toLocaleString('pt-BR');
+    document.getElementById('resTime').textContent = formatTime(elapsedTime);
+    document.getElementById('resSaved').textContent = isEndless ? `${rescuedCount} salvos` : `${rescuedCount}/${targetRescues}`;
+    document.getElementById('resCoins').textContent = `+${coinsEarned} 🪙`;
+
+    const nextBtn = document.getElementById('btnNextMission');
+    if (victory && !isEndless && currentMissionIdx + 1 < MISSIONS.length) {
+      nextBtn.style.display = 'inline-flex';
+    } else {
+      nextBtn.style.display = 'none';
+    }
+
+    if (victory) AudioSys.playChime([523, 659, 784, 1046], 0.11);
+    else AudioSys.playChime([330, 277, 220, 165], 0.13);
+
+    showOverlay('resultOverlay');
+  }
+
+  // ==================== ACTIONS ====================
+  function toggleWinch() {
+    if (!heli) return;
+    heli.winchDeployed = !heli.winchDeployed;
+    AudioSys.playClick();
+  }
+
+  function fireCannon() {
+    if (!heli || heli.fireCd > 0) return;
+    heli.fireCd = heli.cannonRate;
+    // Aim toward mouse if active, else forward-down along facing
+    let aimAngle;
+    if (mouse.active) {
+      const worldMx = mouse.x + camX;
+      const worldMy = mouse.y + camY;
+      aimAngle = Math.atan2(worldMy - (heli.y + 10), worldMx - (heli.x + heli.facing * 18));
+    } else {
+      aimAngle = heli.facing > 0 ? (0.18 + heli.tilt * 0.8) : (Math.PI - 0.18 + heli.tilt * 0.8);
+    }
+    const spd = 760;
+    const bx = heli.x + Math.cos(aimAngle) * 26;
+    const by = heli.y + 8 + Math.sin(aimAngle) * 14;
+    bullets.push({
+      x: bx, y: by,
+      vx: Math.cos(aimAngle) * spd + heli.vx * 0.25,
+      vy: Math.sin(aimAngle) * spd + heli.vy * 0.25,
+      dmg: heli.cannonDmg,
+      life: 1.35
+    });
+    spawnParticles(bx, by, 3, '#fde047', 120, 0.18);
+    AudioSys.playShot();
+  }
+
+  function fireFlare() {
+    if (!heli || heli.flareCd > 0 || heli.flares <= 0) return;
+    heli.flares--;
+    heli.flareCd = 0.7;
+    for (let i = -1; i <= 1; i++) {
+      flares.push({
+        x: heli.x - heli.facing * 16,
+        y: heli.y + 10,
+        vx: -heli.facing * (70 + Math.random() * 60) + i * 35,
+        vy: 30 + Math.random() * 40,
+        life: 3.4
+      });
+    }
+    addPopup(heli.x, heli.y - 30, 'FLARES LANÇADOS!', '#fde047');
+    AudioSys.playFlare();
+  }
+
+  // ==================== PARTICLES & POPUPS ====================
+  function spawnParticles(x, y, count, color, speed, life = 0.5, size = 3.5) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = (0.2 + Math.random() * 0.8) * speed;
+      particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        color, life, maxLife: life, size: size * (0.6 + Math.random() * 0.7)
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color = '#fff') {
+    popups.push({ x, y, text, color, life: 1.4, maxLife: 1.4 });
+  }
+
+  function triggerShake(mag, dur) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTime = Math.max(shakeTime, dur);
+  }
+
+  function damageHeli(amount, sourceLabel = '') {
+    if (!heli || heli.invuln > 0) return;
+    const mult = (DIFF_MULT[saveData.difficulty] || DIFF_MULT.normal).enemyDmg;
+    const dmg = Math.max(4, Math.round(amount * mult));
+    heli.hp = Math.max(0, heli.hp - dmg);
+    heli.invuln = 0.25;
+    triggerShake(9, 0.28);
+    spawnParticles(heli.x, heli.y, 12, '#f97316', 180, 0.45, 4);
+    addPopup(heli.x, heli.y - 34, `-${dmg} ${sourceLabel}`, '#ef4444');
+    AudioSys.playExplosion(false);
+    if (heli.hp <= 0) {
+      spawnParticles(heli.x, heli.y, 45, '#f97316', 320, 0.9, 6);
+      spawnParticles(heli.x, heli.y, 25, '#fde047', 220, 0.7, 5);
+      AudioSys.playExplosion(true);
+      finishGame(false, 'Blindagem destruída em combate.');
+    }
+  }
+
+  // ==================== MAIN UPDATE ====================
+  function update(dt) {
+    menuAnimTime += dt;
+    if (gameState !== 'playing' || !heli) return;
+
+    elapsedTime += dt;
+    const diff = DIFF_MULT[saveData.difficulty] || DIFF_MULT.normal;
+    const gp = pollGamepad();
+
+    // Controls
+    const upKey = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+    const downKey = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
+    const leftKey = (keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0;
+    const rightKey = (keys['KeyD'] || keys['ArrowRight']) ? 1 : 0;
+
+    const thrust = Math.min(1, Math.max(upKey, gp.thrust));
+    const descend = Math.min(1, Math.max(downKey, gp.down));
+    const tiltInput = Math.max(-1, Math.min(1, (rightKey - leftKey) + gp.tilt));
+    const firing = !!(keys['Space'] || mouse.left || gp.fire);
+
+    // Fuel consumption
+    const burnRate = (1.05 + thrust * 0.95) * diff.fuelBurn;
+    if (!heli.onPad) {
+      heli.fuel = Math.max(0, heli.fuel - burnRate * dt);
+    }
+    if (heli.fuel <= 0) {
+      // Engine sputter -> emergency crash if hits ground
+      addPopup(heli.x, heli.y - 35, 'SEM COMBUSTÍVEL!', '#ef4444');
+      heli.hp -= 12 * dt;
+      if (heli.hp <= 0) {
+        finishGame(false, 'Combustível esgotado antes de retornar à base.');
+        return;
+      }
+    }
+
+    // Helicopter physics
+    const gravity = 285;
+    const effThrust = heli.fuel > 0 ? thrust * heli.thrustPower : 0;
+    // Slight hover assist when neither thrust nor descend pressed
+    const hoverAssist = (heli.fuel > 0 && thrust === 0 && descend === 0 && !heli.onPad) ? gravity * 0.78 : 0;
+    const targetTilt = tiltInput * 0.36;
+    heli.tilt += (targetTilt - heli.tilt) * Math.min(1, dt * 7.5);
+    if (Math.abs(tiltInput) > 0.15) heli.facing = tiltInput > 0 ? 1 : -1;
+
+    const windForce = Math.sin(elapsedTime * 0.7) * missionCfg.wind;
+    heli.vx += (tiltInput * heli.horizAccel + windForce * 0.55) * dt;
+    heli.vy += (gravity - effThrust - hoverAssist + descend * 240) * dt;
+
+    // Air drag
+    heli.vx *= Math.pow(0.28, dt);
+    heli.vy *= Math.pow(0.24, dt);
+    heli.vx = Math.max(-heli.maxVx, Math.min(heli.maxVx, heli.vx));
+    heli.vy = Math.max(-280, Math.min(310, heli.vy));
+
+    heli.x += heli.vx * dt;
+    heli.y += heli.vy * dt;
+
+    // World bounds
+    if (heli.x < 55) { heli.x = 55; heli.vx = Math.max(0, heli.vx); }
+    if (heli.x > worldW - 55) { heli.x = worldW - 55; heli.vx = Math.min(0, heli.vx); }
+    if (heli.y < 38) { heli.y = 38; heli.vy = Math.max(0, heli.vy); }
+
+    heli.rotorAngle += dt * (26 + thrust * 18);
+    if (heli.fireCd > 0) heli.fireCd -= dt;
+    if (heli.flareCd > 0) heli.flareCd -= dt;
+    if (heli.invuln > 0) heli.invuln -= dt;
+
+    // Ground & Helipad collision
+    const groundY = getTerrainY(heli.x);
+    const overPad = Math.abs(heli.x - helipad.x) < helipad.w * 0.55;
+    const surfaceY = missionCfg.water ? Math.min(groundY, waterLevel) : groundY;
+    heli.onPad = false;
+
+    if (heli.y + 22 >= surfaceY) {
+      const impactVy = heli.vy;
+      heli.y = surfaceY - 22;
+      if (overPad) {
+        heli.onPad = true;
+        heli.vy = Math.min(0, heli.vy);
+        heli.vx *= 0.82;
+        heli.tilt *= 0.8;
+        if (impactVy > 220) damageHeli(14, 'POUSO BRUSCO');
+      } else if (missionCfg.water && groundY > waterLevel) {
+        // Skimming water
+        heli.vy = -40;
+        spawnParticles(heli.x, waterLevel, 8, '#7dd3fc', 110, 0.4, 3.5);
+        if (impactVy > 150) damageHeli(16, 'IMPACTO NA ÁGUA');
+      } else {
+        heli.vy = Math.min(0, heli.vy);
+        heli.vx *= 0.75;
+        if (impactVy > 165) damageHeli(18, 'COLISÃO NO SOLO');
+      }
+    }
+
+    // Rotor downwash dust / water spray
+    const alt = surfaceY - (heli.y + 22);
+    if (alt < 95 && Math.random() < 0.45) {
+      const isWater = missionCfg.water && groundY > waterLevel;
+      particles.push({
+        x: heli.x + (Math.random() - 0.5) * 44,
+        y: surfaceY - 2,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -15 - Math.random() * 35,
+        color: isWater ? 'rgba(186,230,253,0.75)' : 'rgba(203,213,225,0.45)',
+        life: 0.4, maxLife: 0.4, size: 3 + Math.random() * 3
+      });
+    }
+
+    // Damage smoke trail
+    if (heli.hp < heli.maxHp * 0.45 && Math.random() < 0.35) {
+      particles.push({
+        x: heli.x - heli.facing * 12, y: heli.y - 4,
+        vx: -heli.vx * 0.2 + (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 20,
+        color: heli.hp < heli.maxHp * 0.22 ? '#ef4444' : '#64748b',
+        life: 0.65, maxLife: 0.65, size: 5 + Math.random() * 4
+      });
+    }
+
+    // Base Helipad delivery + refuel + repair
+    if (overPad && alt < 65) {
+      // Repair & Refuel smoothly
+      let didService = false;
+      if (heli.fuel < heli.maxFuel) { heli.fuel = Math.min(heli.maxFuel, heli.fuel + 38 * dt); didService = true; }
+      if (heli.hp < heli.maxHp) { heli.hp = Math.min(heli.maxHp, heli.hp + 26 * dt); didService = true; }
+      if (heli.flares < heli.maxFlares) { heli.flares = heli.maxFlares; didService = true; }
+
+      if (heli.cabin > 0) {
+        const delivered = heli.cabin;
+        heli.cabin = 0;
+        rescuedCount += delivered;
+        const pts = delivered * 350 + (delivered >= 3 ? delivered * 100 : 0);
+        score += pts;
+        addPopup(helipad.x, helipad.y - 75, `+${delivered} ENTREGUE(S)! +${pts}`, '#22c55e');
+        spawnParticles(helipad.x, helipad.y - 20, 22, '#22c55e', 170, 0.7, 4);
+        AudioSys.playChime([523, 659, 784, 1046], 0.08);
+        if (!isEndless && rescuedCount >= targetRescues) {
+          finishGame(true, `Todos os ${targetRescues} sobreviventes foram evacuados com sucesso!`);
+          return;
+        }
+      } else if (didService && Math.random() < 0.04) {
+        addPopup(helipad.x, helipad.y - 55, 'BASE REABASTECENDO...', '#38bdf8');
+      }
+    }
+
+    // Winch physics & rescue logic
+    let winchMoving = 0;
+    const wantLen = heli.winchDeployed ? heli.winchMax : 0;
+    if (heli.hookedSurvivor) {
+      // Auto-retract when carrying someone!
+      if (heli.winchLen > 8) {
+        heli.winchLen = Math.max(0, heli.winchLen - heli.winchSpeed * 1.15 * dt);
+        winchMoving = -1;
+      } else {
+        // Boarded helicopter!
+        heli.hookedSurvivor.state = 'rescued';
+        heli.hookedSurvivor = null;
+        heli.cabin++;
+        heli.winchDeployed = false;
+        score += 150;
+        addPopup(heli.x, heli.y - 42, `+RESGATADO! (${heli.cabin}/${heli.cabinCap})`, '#22c55e');
+        AudioSys.playChime([587, 880], 0.09);
+      }
+    } else if (Math.abs(heli.winchLen - wantLen) > 2) {
+      const dir = wantLen > heli.winchLen ? 1 : -1;
+      heli.winchLen = Math.max(0, Math.min(heli.winchMax, heli.winchLen + dir * heli.winchSpeed * dt));
+      winchMoving = dir;
+    }
+
+    // Pendulum swing for winch cable
+    const targetAng = Math.max(-0.55, Math.min(0.55, -heli.vx * 0.0014 + Math.sin(elapsedTime * 1.5) * 0.04));
+    heli.winchAngVel += (targetAng - heli.winchAngle) * 18 * dt;
+    heli.winchAngVel *= Math.pow(0.18, dt);
+    heli.winchAngle += heli.winchAngVel * dt;
+
+    const hookX = heli.x + Math.sin(heli.winchAngle) * heli.winchLen;
+    const hookY = heli.y + 16 + Math.cos(heli.winchAngle) * heli.winchLen;
+
+    // Prevent hook going below terrain
+    const hookGround = getTerrainY(hookX);
+    if (hookY > hookGround - 4 && heli.winchLen > 12) {
+      heli.winchLen = Math.max(0, heli.winchLen - 90 * dt);
+    }
+
+    // Check survivor pickup
+    for (const s of survivors) {
+      if (s.state !== 'waiting') continue;
+      s.wavePhase += dt * 7;
+      s.smokeTimer -= dt;
+      if (s.smokeTimer <= 0) {
+        s.smokeTimer = 0.24;
+        particles.push({
+          x: s.x + 8, y: s.y - 6,
+          vx: missionCfg.wind * 0.5 + (Math.random() - 0.5) * 12,
+          vy: -26 - Math.random() * 14,
+          color: s.type === 'soldier' ? 'rgba(56,189,248,0.55)' : 'rgba(250,204,21,0.55)',
+          life: 1.1, maxLife: 1.1, size: 4.5
+        });
+      }
+      if (!heli.hookedSurvivor && heli.cabin < heli.cabinCap) {
+        const distHook = Math.hypot(s.x - hookX, (s.y - 12) - hookY);
+        const distHeli = Math.hypot(s.x - heli.x, (s.y - 12) - (heli.y + 14));
+        if ((heli.winchLen > 18 && distHook < heli.hookRadius) || distHeli < 34) {
+          s.state = 'hooked';
+          heli.hookedSurvivor = s;
+          if (heli.winchLen < 22) heli.winchLen = 22;
+          addPopup(s.x, s.y - 32, 'ENGATADO! SUBINDO...', '#fde047');
+          AudioSys.playChime([440, 660], 0.07);
+        }
+      }
+    }
+    if (heli.hookedSurvivor) {
+      heli.hookedSurvivor.x = hookX;
+      heli.hookedSurvivor.y = hookY + 12;
+    }
+
+    // Depots pickup
+    for (const d of depots) {
+      if (d.used) {
+        if (isEndless) {
+          d.respawnTimer -= dt;
+          if (d.respawnTimer <= 0) d.used = false;
+        }
+        continue;
+      }
+      const dist = Math.hypot(heli.x - d.x, (heli.y + 12) - (d.y - 12));
+      if (dist < 56 || (heli.winchLen > 18 && Math.hypot(hookX - d.x, hookY - (d.y - 10)) < 36)) {
+        d.used = true;
+        d.respawnTimer = 28;
+        heli.fuel = Math.min(heli.maxFuel, heli.fuel + 45);
+        heli.hp = Math.min(heli.maxHp, heli.hp + 30);
+        heli.flares = heli.maxFlares;
+        score += 100;
+        addPopup(d.x, d.y - 40, '+COMBUSTÍVEL & FLARES!', '#38bdf8');
+        spawnParticles(d.x, d.y - 10, 14, '#38bdf8', 130, 0.5);
+        AudioSys.playChime([523, 784], 0.07);
+      }
+    }
+
+    // Firing cannon
+    if (firing) fireCannon();
+
+    // Update bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      let hit = false;
+      if (b.y >= getTerrainY(b.x) || b.life <= 0) {
+        if (b.life > 0) spawnParticles(b.x, b.y, 4, '#cbd5e1', 70, 0.25, 2.5);
+        hit = true;
+      } else {
+        for (const en of enemies) {
+          if (!en.alive) continue;
+          const ey = en.kind === 'gunship' ? en.y : en.y - 14;
+          const rad = en.kind === 'gunship' ? 30 : 24;
+          if (Math.hypot(b.x - en.x, b.y - ey) < rad) {
+            en.hp -= b.dmg;
+            spawnParticles(b.x, b.y, 6, '#fde047', 130, 0.28, 3);
+            hit = true;
+            if (en.hp <= 0) {
+              en.alive = false;
+              const pts = en.kind === 'gunship' ? 320 : en.kind === 'sam' ? 250 : 180;
+              score += pts;
+              triggerShake(8, 0.25);
+              spawnParticles(en.x, ey, 26, '#f97316', 240, 0.65, 5);
+              spawnParticles(en.x, ey, 14, '#fde047', 160, 0.45, 4);
+              addPopup(en.x, ey - 26, `ALVO DESTRUÍDO! +${pts}`, '#f59e0b');
+              AudioSys.playExplosion(true);
+            }
+            break;
+          }
+        }
+      }
+      if (hit) bullets.splice(i, 1);
+    }
+
+    // Update enemies
+    for (const en of enemies) {
+      if (!en.alive) continue;
+      const dx = heli.x - en.x;
+      const dy = heli.y - (en.kind === 'gunship' ? en.y : en.y - 16);
+      const dist = Math.hypot(dx, dy);
+
+      if (en.kind === 'aa') {
+        en.angle = Math.atan2(dy, dx);
+        en.fireCd -= dt * diff.enemyFire;
+        if (dist < 620 && en.fireCd <= 0) {
+          en.fireCd = 1.45 + Math.random() * 0.7;
+          const spd = 390;
+          const spread = (Math.random() - 0.5) * 0.14;
+          enemyShots.push({
+            x: en.x + Math.cos(en.angle) * 20,
+            y: en.y - 16 + Math.sin(en.angle) * 20,
+            vx: Math.cos(en.angle + spread) * spd,
+            vy: Math.sin(en.angle + spread) * spd,
+            life: 2.0, dmg: 12
+          });
+          spawnParticles(en.x + Math.cos(en.angle) * 20, en.y - 16 + Math.sin(en.angle) * 20, 4, '#fb923c', 80, 0.2);
+          AudioSys.playShot();
+        }
+      } else if (en.kind === 'sam') {
+        en.angle = Math.atan2(dy, dx);
+        en.fireCd -= dt * diff.enemyFire;
+        if (dist < 760 && en.fireCd <= 0) {
+          en.fireCd = 4.6 + Math.random() * 1.8;
+          missiles.push({
+            x: en.x, y: en.y - 22,
+            vx: Math.cos(en.angle) * 140, vy: -140,
+            speed: 255 + (saveData.difficulty === 'dificil' ? 45 : 0),
+            life: 5.5, dmg: 26, decoy: null
+          });
+          spawnParticles(en.x, en.y - 22, 10, '#e2e8f0', 90, 0.45, 4);
+          AudioSys.playFlare();
+        }
+      } else if (en.kind === 'gunship') {
+        en.rotor += dt * 28;
+        const targetX = dist < 720 ? heli.x + (dx > 0 ? -240 : 240) : en.patrolX + Math.sin(elapsedTime * 0.6) * 260;
+        const targetY = Math.min(getTerrainY(en.x) - 110, Math.max(90, dist < 720 ? heli.y - 30 : 160 + Math.sin(elapsedTime) * 40));
+        en.vx += Math.max(-180, Math.min(180, (targetX - en.x) * 1.5 - en.vx)) * dt * 2;
+        en.vy += Math.max(-120, Math.min(120, (targetY - en.y) * 1.5 - en.vy)) * dt * 2;
+        en.x += en.vx * dt;
+        en.y += en.vy * dt;
+        en.facing = dx >= 0 ? 1 : -1;
+        en.fireCd -= dt * diff.enemyFire;
+        if (dist < 560 && en.fireCd <= 0) {
+          en.fireCd = 1.65 + Math.random() * 0.6;
+          const a = Math.atan2(dy, dx);
+          enemyShots.push({
+            x: en.x + en.facing * 24, y: en.y + 8,
+            vx: Math.cos(a) * 420, vy: Math.sin(a) * 420,
+            life: 1.8, dmg: 14
+          });
+          AudioSys.playShot();
+        }
+      }
+    }
+
+    // Update enemy flak/shots
+    for (let i = enemyShots.length - 1; i >= 0; i--) {
+      const s = enemyShots[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (Math.hypot(s.x - heli.x, s.y - heli.y) < 26) {
+        damageHeli(s.dmg, 'AA');
+        enemyShots.splice(i, 1);
+      } else if (s.life <= 0 || s.y >= getTerrainY(s.x)) {
+        enemyShots.splice(i, 1);
+      }
+    }
+
+    // Update flares
+    for (let i = flares.length - 1; i >= 0; i--) {
+      const f = flares[i];
+      f.vy += 65 * dt;
+      f.vx *= Math.pow(0.6, dt);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.life -= dt;
+      if (Math.random() < 0.6) {
+        particles.push({ x: f.x, y: f.y, vx: (Math.random()-0.5)*20, vy: -15, color: '#fef08a', life: 0.35, maxLife: 0.35, size: 3 });
+      }
+      if (f.life <= 0 || f.y >= getTerrainY(f.x)) flares.splice(i, 1);
+    }
+
+    // Update SAM Missiles
+    let activeThreat = false;
+    for (let i = missiles.length - 1; i >= 0; i--) {
+      const m = missiles[i];
+      m.life -= dt;
+      // Check if distracted by a flare
+      let tx = heli.x, ty = heli.y;
+      if (flares.length > 0) {
+        let bestD = 320;
+        for (const f of flares) {
+          const df = Math.hypot(f.x - m.x, f.y - m.y);
+          if (df < bestD) { bestD = df; tx = f.x; ty = f.y; m.decoy = f; }
+        }
+      } else {
+        m.decoy = null;
+      }
+      if (!m.decoy) activeThreat = true;
+
+      const desired = Math.atan2(ty - m.y, tx - m.x);
+      const cur = Math.atan2(m.vy, m.vx);
+      let delta = desired - cur;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      const turn = Math.max(-2.9 * dt, Math.min(2.9 * dt, delta));
+      const nextA = cur + turn;
+      m.vx = Math.cos(nextA) * m.speed;
+      m.vy = Math.sin(nextA) * m.speed;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+
+      particles.push({ x: m.x, y: m.y, vx: (Math.random()-0.5)*16, vy: (Math.random()-0.5)*16, color: 'rgba(226,232,240,0.7)', life: 0.4, maxLife: 0.4, size: 3.5 });
+
+      if (Math.hypot(m.x - heli.x, m.y - heli.y) < 28) {
+        damageHeli(m.dmg, 'MÍSSIL SAM');
+        spawnParticles(m.x, m.y, 20, '#ef4444', 220, 0.55, 5);
+        missiles.splice(i, 1);
+      } else if (m.decoy && Math.hypot(m.x - tx, m.y - ty) < 24) {
+        spawnParticles(m.x, m.y, 16, '#fde047', 170, 0.45, 4);
+        addPopup(m.x, m.y - 20, 'MÍSSIL DESVIADO!', '#22c55e');
+        score += 75;
+        AudioSys.playExplosion(false);
+        missiles.splice(i, 1);
+      } else if (m.life <= 0 || m.y >= getTerrainY(m.x)) {
+        spawnParticles(m.x, m.y, 12, '#f97316', 140, 0.4, 4);
+        missiles.splice(i, 1);
+      }
+    }
+
+    const warnEl = document.getElementById('warningBanner');
+    if (activeThreat) {
+      warnEl.style.display = 'block';
+      warningBeepTimer -= dt;
+      if (warningBeepTimer <= 0) { warningBeepTimer = 0.35; AudioSys.playWarningBeep(); }
+    } else {
+      warnEl.style.display = 'none';
+    }
+
+    // Endless mode continuous spawns
+    if (isEndless) {
+      const waitingCount = survivors.filter(s => s.state !== 'rescued').length;
+      if (waitingCount < 4) {
+        const sx = findSafeLandX(750, worldW - 200);
+        const sy = Math.min(getTerrainY(sx), waterLevel - 6);
+        survivors.push({ x: sx, y: sy, type: Math.random() < 0.5 ? 'soldier' : 'civilian', state: 'waiting', wavePhase: 0, smokeTimer: 0 });
+        addPopup(heli.x, heli.y - 50, 'NOVO SINAL DE SOCORRO NO RADAR!', '#38bdf8');
+      }
+      endlessWaveTimer -= dt;
+      if (endlessWaveTimer <= 0) {
+        endlessWave++;
+        endlessWaveTimer = Math.max(14, 24 - endlessWave);
+        document.getElementById('hudMission').textContent = `♾️ MODO INFINITO — ONDA ${endlessWave}`;
+        const aliveEnemies = enemies.filter(e => e.alive).length;
+        if (aliveEnemies < 4 + Math.min(6, endlessWave)) {
+          const roll = Math.random();
+          const ex = findSafeLandX(950, worldW - 220);
+          const ey = Math.min(getTerrainY(ex), waterLevel - 8);
+          if (roll < 0.45) enemies.push({ kind: 'aa', x: ex, y: ey, hp: 55, maxHp: 55, angle: -1.5, fireCd: 2, alive: true });
+          else if (roll < 0.78) enemies.push({ kind: 'sam', x: ex, y: ey, hp: 70, maxHp: 70, angle: -1.5, fireCd: 3.5, alive: true });
+          else enemies.push({ kind: 'gunship', x: worldW - 120, y: 140, vx: 0, vy: 0, patrolX: ex, hp: 90, maxHp: 90, facing: -1, rotor: 0, fireCd: 2, alive: true });
+        }
+      }
+    }
+
+    // Particles & popups
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const p = popups[i];
+      p.y -= 28 * dt; p.life -= dt;
+      if (p.life <= 0) popups.splice(i, 1);
+    }
+
+    // Weather & lightning
+    for (const wp of weatherParticles) {
+      if (missionCfg.weather === 'rain') {
+        wp.x -= (90 + missionCfg.wind * 2) * dt;
+        wp.y += wp.v * dt;
+      } else if (missionCfg.weather === 'snow') {
+        wp.x -= (25 + missionCfg.wind) * dt + Math.sin(elapsedTime * 2 + wp.y * 0.02) * 18 * dt;
+        wp.y += wp.v * dt;
+      } else {
+        wp.x += missionCfg.wind * dt;
+        wp.y -= wp.v * dt;
+      }
+      if (wp.y > H) { wp.y = -10; wp.x = Math.random() * W; }
+      if (wp.y < -15) { wp.y = H + 5; wp.x = Math.random() * W; }
+      if (wp.x < -20) wp.x = W + 15;
+      if (wp.x > W + 20) wp.x = -15;
+    }
+    if (missionCfg.sky === 'storm' || missionCfg.sky === 'nightstorm') {
+      nextLightning -= dt;
+      if (nextLightning <= 0) {
+        lightningAlpha = 0.7;
+        nextLightning = 4.5 + Math.random() * 6;
+      }
+      if (lightningAlpha > 0) lightningAlpha = Math.max(0, lightningAlpha - dt * 2.4);
+    }
+
+    // Camera smooth follow
+    const targetCamX = Math.max(0, Math.min(worldW - W, heli.x - W * 0.38 + heli.vx * 0.25));
+    camX += (targetCamX - camX) * Math.min(1, dt * 6);
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Update Rotor Audio
+    AudioSys.updateRotor(true, thrust, Math.abs(heli.vx) / heli.maxVx, winchMoving);
+
+    updateHud();
+  }
+
+  function updateHud() {
+    if (!heli) return;
+    const hpPct = Math.round((heli.hp / heli.maxHp) * 100);
+    const fuelPct = Math.round((heli.fuel / heli.maxFuel) * 100);
+    document.getElementById('hpBar').style.width = hpPct + '%';
+    document.getElementById('hpText').textContent = hpPct + '%';
+    document.getElementById('fuelBar').style.width = fuelPct + '%';
+    document.getElementById('fuelText').textContent = fuelPct + '%';
+    document.getElementById('flareText').textContent = heli.flares;
+    document.getElementById('winchText').textContent = heli.hookedSurvivor ? 'IÇANDO!' : (heli.winchDeployed ? 'DESCIDO' : 'RECOLHIDO');
+    document.getElementById('cabinText').textContent = `${heli.cabin}/${heli.cabinCap}`;
+    document.getElementById('savedText').textContent = isEndless ? `${rescuedCount}` : `${rescuedCount}/${targetRescues}`;
+    document.getElementById('scoreText').textContent = score.toLocaleString('pt-BR');
+    document.getElementById('timeText').textContent = formatTime(elapsedTime);
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  // ==================== RENDERING ====================
+  const SKY_PALETTES = {
+    day: ['#0ea5e9', '#38bdf8', '#bae6fd'],
+    dusk: ['#1e1b4b', '#7c2d12', '#f59e0b'],
+    storm: ['#0f172a', '#1e293b', '#334155'],
+    sunset: ['#31102f', '#9a3412', '#fb923c'],
+    fire: ['#1c0a0a', '#7f1d1d', '#ea580c'],
+    arctic: ['#1e293b', '#475569', '#cbd5e1'],
+    night: ['#020617', '#0f172a', '#1e293b'],
+    nightstorm: ['#020617', '#0f172a', '#1e293b']
+  };
+
+  function drawSkyAndParallax(skyKey, camOffsetX) {
+    const pal = SKY_PALETTES[skyKey] || SKY_PALETTES.day;
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, pal[0]);
+    grad.addColorStop(0.55, pal[1]);
+    grad.addColorStop(1, pal[2]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars for night / dusk / fire
+    if (['night', 'nightstorm', 'dusk', 'fire'].includes(skyKey)) {
+      ctx.fillStyle = '#fff';
+      for (const st of bgStars) {
+        const sx = ((st.x - camOffsetX * 0.04) % W + W) % W;
+        const alpha = 0.4 + 0.5 * Math.sin(menuAnimTime * 2 + st.tw);
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(sx, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Sun or Moon
+    if (skyKey === 'day' || skyKey === 'sunset' || skyKey === 'dusk') {
+      const sunX = W * 0.78 - camOffsetX * 0.02;
+      const sunY = skyKey === 'day' ? 110 : 210;
+      const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 95);
+      sg.addColorStop(0, '#fef08a');
+      sg.addColorStop(0.35, 'rgba(251,146,60,0.65)');
+      sg.addColorStop(1, 'rgba(251,146,60,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(sunX, sunY, 95, 0, Math.PI * 2); ctx.fill();
+    } else if (skyKey === 'night' || skyKey === 'arctic') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(W * 0.82, 105, 26, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Parallax Mountain Range 1 (far)
+    ctx.fillStyle = skyKey === 'arctic' ? '#334155' : (skyKey === 'sunset' ? '#431407' : '#0f172a');
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 60; x += 60) {
+      const wx = x + camOffsetX * 0.16;
+      const mh = H * 0.58 + Math.sin(wx * 0.0028) * 75 + Math.cos(wx * 0.0062) * 35;
+      ctx.lineTo(x, mh);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // Parallax Mountain Range 2 (mid)
+    ctx.fillStyle = skyKey === 'arctic' ? '#475569' : (skyKey === 'day' ? '#1e3a5f' : '#1e293b');
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 50; x += 50) {
+      const wx = x + camOffsetX * 0.36;
+      const mh = H * 0.67 + Math.sin(wx * 0.0042 + 2) * 58 + Math.sin(wx * 0.011) * 22;
+      ctx.lineTo(x, mh);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Clouds
+    ctx.fillStyle = (skyKey === 'storm' || skyKey === 'nightstorm') ? 'rgba(15,23,42,0.65)' : 'rgba(241,245,249,0.22)';
+    for (const c of clouds) {
+      const cx = ((c.x - camOffsetX * 0.25 + menuAnimTime * c.s) % (W + 300) + (W + 300)) % (W + 300) - 150;
+      ctx.beginPath();
+      ctx.ellipse(cx, c.y, c.w * 0.5, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + c.w * 0.25, c.y - 10, c.w * 0.32, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawTerrain() {
+    // Water behind terrain dips
+    if (missionCfg.water) {
+      const wg = ctx.createLinearGradient(0, waterLevel, 0, H);
+      wg.addColorStop(0, 'rgba(14, 165, 233, 0.78)');
+      wg.addColorStop(1, 'rgba(12, 74, 110, 0.96)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, waterLevel, W, H - waterLevel);
+      // Shimmer waves
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 28) {
+        const wy = waterLevel + Math.sin((x + camX) * 0.04 + menuAnimTime * 4) * 3;
+        if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+
+    // Foreground terrain polygon
+    const startI = Math.max(0, Math.floor(camX / TERRAIN_STEP) - 1);
+    const endI = Math.min(terrainPts.length - 1, Math.ceil((camX + W) / TERRAIN_STEP) + 1);
+
+    const tg = ctx.createLinearGradient(0, H * 0.5, 0, H);
+    if (missionCfg.sky === 'arctic') { tg.addColorStop(0, '#e2e8f0'); tg.addColorStop(0.25, '#94a3b8'); tg.addColorStop(1, '#334155'); }
+    else if (missionCfg.sky === 'sunset') { tg.addColorStop(0, '#b45309'); tg.addColorStop(0.4, '#7c2d12'); tg.addColorStop(1, '#29150c'); }
+    else if (missionCfg.sky === 'fire') { tg.addColorStop(0, '#57534e'); tg.addColorStop(0.5, '#292524'); tg.addColorStop(1, '#1c1917'); }
+    else { tg.addColorStop(0, '#365314'); tg.addColorStop(0.3, '#1e293b'); tg.addColorStop(1, '#0f172a'); }
+
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(startI * TERRAIN_STEP - camX, H);
+    for (let i = startI; i <= endI; i++) {
+      ctx.lineTo(i * TERRAIN_STEP - camX, terrainPts[i]);
+    }
+    ctx.lineTo(endI * TERRAIN_STEP - camX, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Top ridge highlight
+    ctx.strokeStyle = missionCfg.sky === 'arctic' ? '#f8fafc' : (missionCfg.sky === 'sunset' ? '#f59e0b' : '#4d7c0f');
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = startI; i <= endI; i++) {
+      const px = i * TERRAIN_STEP - camX;
+      if (i === startI) ctx.moveTo(px, terrainPts[i]);
+      else ctx.lineTo(px, terrainPts[i]);
+    }
+    ctx.stroke();
+
+    // Base Helipad (H)
+    const hx = helipad.x - camX;
+    const hy = helipad.y;
+    if (hx > -180 && hx < W + 180) {
+      // Pad platform
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(hx - helipad.w / 2, hy - 8, helipad.w, 12);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hx - helipad.w / 2, hy - 8, helipad.w, 12);
+
+      // Glowing H beacon
+      const glow = 0.55 + 0.45 * Math.sin(menuAnimTime * 5);
+      ctx.fillStyle = `rgba(34, 197, 94, ${glow * 0.25})`;
+      ctx.beginPath(); ctx.ellipse(hx, hy - 8, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BASE  H', hx, hy - 14);
+
+      // Blinking edge lights
+      ctx.fillStyle = glow > 0.7 ? '#22c55e' : '#15803d';
+      ctx.beginPath(); ctx.arc(hx - helipad.w / 2 + 6, hy - 9, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + helipad.w / 2 - 6, hy - 9, 4, 0, Math.PI * 2); ctx.fill();
+
+      // Control Tower silhouette
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(hx - 108, hy - 56, 26, 56);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(hx - 104, hy - 50, 18, 10);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath(); ctx.moveTo(hx - 95, hy - 56); ctx.lineTo(hx - 95, hy - 72); ctx.stroke();
+    }
+  }
+
+  function drawHelicopter(h, skin, screenX, screenY) {
+    ctx.save();
+    ctx.translate(screenX, screenY);
+
+    // Searchlight beam (especially visible at night/dusk/storm)
+    const darkSky = ['night', 'nightstorm', 'storm', 'dusk', 'fire'].includes(missionCfg.sky);
+    if (darkSky) {
+      ctx.save();
+      ctx.rotate(h.tilt);
+      const beamDir = h.facing;
+      const lg = ctx.createLinearGradient(0, 10, beamDir * 190, 260);
+      lg.addColorStop(0, 'rgba(254, 249, 195, 0.36)');
+      lg.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(beamDir * 16, 10);
+      ctx.lineTo(beamDir * 120, 260);
+      ctx.lineTo(beamDir * 280, 260);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.rotate(h.tilt);
+    ctx.scale(h.facing, 1);
+
+    // Tail boom
+    ctx.fillStyle = skin.body;
+    ctx.beginPath();
+    ctx.moveTo(-14, -4);
+    ctx.lineTo(-54, -7);
+    ctx.lineTo(-56, -1);
+    ctx.lineTo(-14, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tail fin
+    ctx.fillStyle = skin.stripe;
+    ctx.beginPath();
+    ctx.moveTo(-48, -6);
+    ctx.lineTo(-58, -22);
+    ctx.lineTo(-51, -22);
+    ctx.lineTo(-42, -5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Spinning tail rotor
+    ctx.save();
+    ctx.translate(-54, -14);
+    ctx.rotate(h.rotorAngle * 1.6);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.stroke();
+    ctx.restore();
+
+    // Landing skids
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-14, 14); ctx.lineTo(-10, 21);
+    ctx.moveTo(14, 14); ctx.lineTo(12, 21);
+    ctx.moveTo(-22, 21); ctx.lineTo(24, 21);
+    ctx.lineTo(28, 18);
+    ctx.stroke();
+
+    // Main Fuselage
+    ctx.fillStyle = skin.body;
+    ctx.beginPath();
+    ctx.ellipse(2, 2, 28, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Accent stripe
+    ctx.fillStyle = skin.stripe;
+    ctx.fillRect(-16, 2, 34, 4);
+
+    // Cockpit glass
+    ctx.fillStyle = skin.glass;
+    ctx.beginPath();
+    ctx.moveTo(8, -10);
+    ctx.quadraticCurveTo(28, -9, 29, 3);
+    ctx.lineTo(10, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cabin window
+    ctx.fillStyle = skin.accent;
+    ctx.fillRect(-8, -6, 12, 7);
+
+    // Under-nose autocannon
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(14, 11, 16, 4);
+
+    // Rotor mast & spinning blades
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-3, -19, 6, 8);
+    const bladeSpan = 48 + Math.sin(h.rotorAngle) * 18;
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.88)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-bladeSpan, -19);
+    ctx.lineTo(bladeSpan, -19);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawEntities() {
+    // Depots
+    for (const d of depots) {
+      if (d.used) continue;
+      const dx = d.x - camX;
+      if (dx < -60 || dx > W + 60) continue;
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(dx - 15, d.y - 22, 30, 22);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(dx - 15, d.y - 22, 30, 22);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⛽', dx, d.y - 7);
+    }
+
+    // Survivors
+    for (const s of survivors) {
+      if (s.state === 'rescued') continue;
+      const sx = s.x - camX;
+      if (sx < -40 || sx > W + 40) continue;
+      const sy = s.y;
+      const wave = Math.sin(s.wavePhase) * 6;
+
+      // Body
+      ctx.strokeStyle = s.type === 'soldier' ? '#22c55e' : '#facc15';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 14); ctx.lineTo(sx, sy - 5); // torso
+      ctx.moveTo(sx, sy - 5); ctx.lineTo(sx - 4, sy); // legs
+      ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 4, sy);
+      // Waving arms
+      ctx.moveTo(sx, sy - 12); ctx.lineTo(sx - 8, sy - 17 + wave);
+      ctx.moveTo(sx, sy - 12); ctx.lineTo(sx + 8, sy - 17 - wave);
+      ctx.stroke();
+      // Head
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(sx, sy - 18, 3.8, 0, Math.PI * 2); ctx.fill();
+
+      if (s.state === 'waiting') {
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SOS', sx, sy - 27);
+      }
+    }
+
+    // Enemies
+    for (const en of enemies) {
+      if (!en.alive) continue;
+      const ex = en.x - camX;
+      if (ex < -80 || ex > W + 80) continue;
+
+      if (en.kind === 'aa' || en.kind === 'sam') {
+        ctx.fillStyle = en.kind === 'sam' ? '#7f1d1d' : '#3f3f46';
+        ctx.fillRect(ex - 16, en.y - 14, 32, 14);
+        ctx.save();
+        ctx.translate(ex, en.y - 14);
+        ctx.rotate(en.angle);
+        ctx.fillStyle = en.kind === 'sam' ? '#ef4444' : '#94a3b8';
+        ctx.fillRect(0, -4, en.kind === 'sam' ? 24 : 22, en.kind === 'sam' ? 8 : 5);
+        ctx.restore();
+      } else if (en.kind === 'gunship') {
+        drawHelicopter(
+          { tilt: en.vx * 0.001, facing: en.facing, rotorAngle: en.rotor },
+          { body: '#7f1d1d', accent: '#1e293b', stripe: '#ef4444', glass: '#fca5a5' },
+          ex, en.y
+        );
+      }
+
+      // Enemy HP bar if damaged
+      if (en.hp < en.maxHp) {
+        const by = en.kind === 'gunship' ? en.y - 30 : en.y - 34;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(ex - 18, by, 36, 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(ex - 18, by, 36 * (en.hp / en.maxHp), 5);
+      }
+    }
+
+    // Winch Cable & Hook
+    if (heli && heli.winchLen > 3) {
+      const sx = heli.x - camX;
+      const sy = heli.y + 14;
+      const hx = heli.x + Math.sin(heli.winchAngle) * heli.winchLen - camX;
+      const hy = heli.y + 16 + Math.cos(heli.winchAngle) * heli.winchLen;
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hx, hy); ctx.stroke();
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(hx, hy + 3, 5, 0, Math.PI * 1.4);
+      ctx.stroke();
+    }
+
+    // Player Helicopter
+    if (heli) {
+      const skin = SKINS.find(s => s.id === saveData.equippedSkin) || SKINS[0];
+      if (heli.invuln <= 0 || Math.floor(elapsedTime * 20) % 2 === 0) {
+        drawHelicopter(heli, skin, heli.x - camX, heli.y);
+      }
+    }
+
+    // Bullets
+    ctx.fillStyle = '#fef08a';
+    for (const b of bullets) {
+      ctx.beginPath();
+      ctx.arc(b.x - camX, b.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Enemy Shots
+    ctx.fillStyle = '#fb7185';
+    for (const s of enemyShots) {
+      ctx.beginPath();
+      ctx.arc(s.x - camX, s.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Flares
+    for (const f of flares) {
+      const fx = f.x - camX;
+      const fg = ctx.createRadialGradient(fx, f.y, 1, fx, f.y, 14);
+      fg.addColorStop(0, '#fff');
+      fg.addColorStop(0.4, '#fde047');
+      fg.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(fx, f.y, 14, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Missiles
+    for (const m of missiles) {
+      const mx = m.x - camX;
+      ctx.save();
+      ctx.translate(mx, m.y);
+      ctx.rotate(Math.atan2(m.vy, m.vx));
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-9, -2.5, 16, 5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(5, -2.5, 5, 5);
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x - camX, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popups
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    for (const p of popups) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = '#000';
+      ctx.fillText(p.text, p.x - camX + 1, p.y + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x - camX, p.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWeather() {
+    if (weatherParticles.length === 0 && lightningAlpha <= 0) return;
+    if (missionCfg.weather === 'rain') {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (const wp of weatherParticles) {
+        ctx.moveTo(wp.x, wp.y);
+        ctx.lineTo(wp.x - 4, wp.y + wp.sz);
+      }
+      ctx.stroke();
+    } else if (missionCfg.weather === 'snow') {
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.78)';
+      for (const wp of weatherParticles) {
+        ctx.beginPath(); ctx.arc(wp.x, wp.y, wp.sz, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (missionCfg.weather === 'embers') {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
+      for (const wp of weatherParticles) {
+        ctx.beginPath(); ctx.arc(wp.x, wp.y, wp.sz, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (lightningAlpha > 0) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${lightningAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function drawRadar() {
+    if (!heli) return;
+    const rw = Math.min(300, W * 0.34);
+    const rh = 44;
+    const rx = (W - rw) / 2;
+    const ry = H - rh - 36;
+
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.78)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    const sx = rw / worldW;
+    // Helipad
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(rx + helipad.x * sx - 3, ry + rh - 10, 6, 6);
+
+    // Survivors
+    for (const s of survivors) {
+      if (s.state === 'rescued') continue;
+      ctx.fillStyle = Math.floor(elapsedTime * 6) % 2 === 0 ? '#fde047' : '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(rx + s.x * sx, ry + rh - 9, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Enemies
+    ctx.fillStyle = '#ef4444';
+    for (const en of enemies) {
+      if (!en.alive) continue;
+      const ey = en.kind === 'gunship' ? ry + 14 : ry + rh - 10;
+      ctx.fillRect(rx + en.x * sx - 2, ey - 2, 4, 4);
+    }
+
+    // Player heli
+    ctx.fillStyle = '#38bdf8';
+    const py = ry + 6 + (heli.y / H) * (rh - 14);
+    ctx.beginPath();
+    ctx.arc(rx + heli.x * sx, Math.max(ry + 5, Math.min(ry + rh - 6, py)), 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const m = shakeMag * (shakeTime / 0.3);
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+
+    if (gameState === 'menu') {
+      // Animated tactical background on Menu
+      drawSkyAndParallax('dusk', menuAnimTime * 45);
+      const demoSkin = SKINS.find(s => s.id === saveData.equippedSkin) || SKINS[0];
+      drawHelicopter(
+        { tilt: 0.12 + Math.sin(menuAnimTime * 2) * 0.04, facing: 1, rotorAngle: menuAnimTime * 34 },
+        demoSkin, W * 0.25, H * 0.35 + Math.sin(menuAnimTime * 2.2) * 14
+      );
+    } else {
+      drawSkyAndParallax(missionCfg.sky, camX);
+      drawTerrain();
+      drawEntities();
+      drawWeather();
+      drawRadar();
+    }
+    ctx.restore();
+  }
+
+  // ==================== LOOP ====================
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ==================== UI & MENUS ====================
+  function hideAllOverlays() {
+    document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+  }
+
+  window.showOverlay = function(id) {
+    hideAllOverlays();
+    if (id === 'menuOverlay') {
+      gameState = 'menu';
+      AudioSys.stopLoops();
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('controlsHint').style.display = 'none';
+      document.getElementById('warningBanner').style.display = 'none';
+      document.getElementById('menuCoins').textContent = saveData.coins;
+    } else if (id === 'missionsOverlay') {
+      renderMissions();
+    } else if (id === 'hangarOverlay') {
+      renderHangar();
+    } else if (id === 'recordsOverlay') {
+      renderRecords();
+    }
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  };
+
+  function updateMuteButtons() {
+    const m = AudioSys.muted;
+    document.getElementById('btnMute').textContent = m ? '🔇' : '🔊';
+    document.getElementById('menuMuteBtn').textContent = m ? '🔇 Mudo' : '🔊 Som';
+  }
+  updateMuteButtons();
+
+  function renderMissions() {
+    const grid = document.getElementById('missionGrid');
+    grid.innerHTML = '';
+    MISSIONS.forEach((m, idx) => {
+      const rec = saveData.records['m' + idx];
+      const div = document.createElement('button');
+      div.className = 'mission-card';
+      div.innerHTML = `
+        <span class="m-num">Missão ${idx + 1}</span>
+        <span class="m-name">${m.name}</span>
+        <span class="m-desc">${m.desc}</span>
+        <div class="m-meta">
+          <span>🧍 ${m.survivors} | 🪙 ${m.reward}</span>
+          <span>${rec ? rec.medal.split(' ')[0] : '⬜'}</span>
+        </div>
+      `;
+      div.onclick = () => startMission(idx, false);
+      grid.appendChild(div);
+    });
+  }
+
+  function renderHangar() {
+    document.getElementById('shopCoins').textContent = saveData.coins;
+    const uGrid = document.getElementById('upgradeGrid');
+    uGrid.innerHTML = '';
+    UPGRADE_DEFS.forEach(u => {
+      const lvl = saveData.upgrades[u.id] || 0;
+      const isMax = lvl >= u.max;
+      const cost = u.baseCost + lvl * u.step;
+      let dots = '';
+      for (let i = 0; i < u.max; i++) dots += `<div class="lvl-dot ${i < lvl ? 'on' : ''}"></div>`;
+      const card = document.createElement('div');
+      card.className = 'shop-item';
+      card.innerHTML = `
+        <h4><span>${u.name}</span><span style="color:#38bdf8">Nv.${lvl}/${u.max}</span></h4>
+        <p>${u.desc}</p>
+        <div class="lvl-dots">${dots}</div>
+      `;
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (isMax ? '' : 'btn-primary');
+      btn.style.padding = '8px';
+      btn.style.fontSize = '12px';
+      btn.textContent = isMax ? '✅ MÁXIMO' : `MELHORAR — 🪙 ${cost}`;
+      btn.disabled = isMax || saveData.coins < cost;
+      if (btn.disabled && !isMax) btn.style.opacity = '0.5';
+      btn.onclick = () => {
+        if (saveData.coins >= cost && lvl < u.max) {
+          AudioSys.init();
+          saveData.coins -= cost;
+          saveData.upgrades[u.id] = lvl + 1;
+          persistSave();
+          AudioSys.playChime([523, 784], 0.08);
+          renderHangar();
+        }
+      };
+      card.appendChild(btn);
+      uGrid.appendChild(card);
+    });
+
+    const sGrid = document.getElementById('skinGrid');
+    sGrid.innerHTML = '';
+    SKINS.forEach(sk => {
+      const owned = saveData.skinsUnlocked.includes(sk.id);
+      const eq = saveData.equippedSkin === sk.id;
+      const card = document.createElement('div');
+      card.className = 'skin-card' + (eq ? ' equipped' : '');
+      card.innerHTML = `
+        <div class="skin-swatch" style="background:linear-gradient(135deg, ${sk.body} 55%, ${sk.stripe} 55%, ${sk.stripe} 78%, ${sk.accent} 78%)"></div>
+        <div style="font-weight:800; font-size:13px; margin-bottom:4px;">${sk.name}</div>
+        <div style="font-size:12px; color:${eq ? '#22c55e' : (owned ? '#38bdf8' : '#fde047')}">
+          ${eq ? '✅ EQUIPADA' : (owned ? 'Clique para Equipar' : `🪙 ${sk.cost}`)}
+        </div>
+      `;
+      card.onclick = () => {
+        AudioSys.init();
+        if (owned) {
+          saveData.equippedSkin = sk.id;
+          persistSave();
+          AudioSys.playClick();
+          renderHangar();
+        } else if (saveData.coins >= sk.cost) {
+          saveData.coins -= sk.cost;
+          saveData.skinsUnlocked.push(sk.id);
+          saveData.equippedSkin = sk.id;
+          persistSave();
+          AudioSys.playChime([523, 659, 784], 0.08);
+          renderHangar();
+        }
+      };
+      sGrid.appendChild(card);
+    });
+  }
+
+  function renderRecords() {
+    const tbody = document.getElementById('recordsBody');
+    tbody.innerHTML = '';
+    MISSIONS.forEach((m, idx) => {
+      const r = saveData.records['m' + idx];
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>Missão ${idx + 1}: ${m.name}</td>
+        <td>${r ? r.medal : '—'}</td>
+        <td>${r ? r.score.toLocaleString('pt-BR') : '—'}</td>
+        <td>${r && r.time ? formatTime(r.time) : '—'}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+    const re = saveData.records['endless'];
+    const tre = document.createElement('tr');
+    tre.innerHTML = `
+      <td><b>♾️ Modo Infinito</b></td>
+      <td>${re ? re.medal : '—'}</td>
+      <td>${re ? re.score.toLocaleString('pt-BR') : '—'}</td>
+      <td>${re ? `${re.rescued || 0} salvos` : '—'}</td>
+    `;
+    tbody.appendChild(tre);
+  }
+
+  // Wire buttons
+  document.getElementById('menuCoins').textContent = saveData.coins;
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    if (btn.dataset.diff === saveData.difficulty) btn.classList.add('active');
+    else btn.classList.remove('active');
+    btn.onclick = () => {
+      AudioSys.init(); AudioSys.playClick();
+      saveData.difficulty = btn.dataset.diff;
+      persistSave();
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    };
+  });
+
+  document.getElementById('btnQuickPlay').onclick = () => startMission(Math.min(saveData.unlockedMission, MISSIONS.length - 1), false);
+  document.getElementById('btnMissions').onclick = () => { AudioSys.init(); AudioSys.playClick(); showOverlay('missionsOverlay'); };
+  document.getElementById('btnEndless').onclick = () => startMission(0, true);
+  document.getElementById('btnHangar').onclick = () => { AudioSys.init(); AudioSys.playClick(); showOverlay('hangarOverlay'); };
+  document.getElementById('btnRecords').onclick = () => { AudioSys.init(); AudioSys.playClick(); showOverlay('recordsOverlay'); };
+
+  document.getElementById('btnMute').onclick = () => { AudioSys.init(); AudioSys.setMuted(!AudioSys.muted); };
+  document.getElementById('menuMuteBtn').onclick = () => { AudioSys.init(); AudioSys.setMuted(!AudioSys.muted); };
+  document.getElementById('btnPause').onclick = () => togglePause();
+  document.getElementById('btnResume').onclick = () => togglePause();
+  document.getElementById('btnRestart').onclick = () => startMission(currentMissionIdx, isEndless);
+  document.getElementById('btnToMenu').onclick = () => showOverlay('menuOverlay');
+  document.getElementById('btnRetry').onclick = () => startMission(currentMissionIdx, isEndless);
+  document.getElementById('btnNextMission').onclick = () => startMission(Math.min(currentMissionIdx + 1, MISSIONS.length - 1), false);
+  document.getElementById('btnResMenu').onclick = () => showOverlay('menuOverlay');
+})();
+</script>
+</body>
+</html>

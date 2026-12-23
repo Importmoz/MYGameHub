@@ -1,0 +1,36 @@
+services:
+  pocketbase:
+    build:
+      context: ./pocketbase
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8090"
+    volumes:
+      - pb_data:/pb/pb_data
+
+  game-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    expose:
+      - "3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - POCKETBASE_URL=http://pocketbase:8090
+      # Defina um PIN forte no painel do Coolify antes de expor publicamente:
+      - ADMIN_PIN=${ADMIN_PIN:-}
+    volumes:
+      # Named volumes: Docker popula automaticamente com os jogos da imagem e persiste uploads/stats
+      - hub_games:/app/games
+      - hub_data:/app/data
+
+volumes:
+  pb_data:
+  hub_games:
+  hub_data:

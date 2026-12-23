@@ -1,0 +1,260 @@
+[
+  {
+    "id": "asas-de-aco",
+    "title": "Asas de Aço 3D",
+    "subtitle": "Combate Aéreo Tático • WebGL 3D Nativo",
+    "description": "Pilote 3 caças desbloqueáveis com pinturas personalizadas em 12 missões de campanha + Modo Infinito. Enfrente tempestades com vento lateral, missões de escolta C-130, chefes multi-partes e conquiste medalhas de tempo e precisão.",
+    "genre": "Combate Aéreo",
+    "tags": [
+      "WebGL 3D",
+      "12 Missões + Infinito",
+      "Modo Solo / Ala IA",
+      "Hangar & Medalhas",
+      "Gamepad / Teclado / Rato"
+    ],
+    "badge": "WEBGL 3D",
+    "icon": "✈️",
+    "accent": "#38bdf8",
+    "gradient": "linear-gradient(135deg, #082f49 0%, #0369a1 45%, #1d4ed8 100%)",
+    "controls": "WASD / Setas, Espaço, M, C, F, ESC",
+    "featured": true
+  },
+  {
+    "id": "asfalto-turbo",
+    "title": "Asfalto Turbo 3D",
+    "subtitle": "Corrida Arcade Noturna • Estilo OutRun / Horizon Chase",
+    "description": "Corridas noturnas a alta velocidade com curvas em montanhas, turbo nitro, tráfego dinâmico, 4 carros desbloqueáveis na garagem, 8 pistas temáticas + Modo Infinito e tabela de tempos por pista.",
+    "genre": "Corrida",
+    "tags": [
+      "Pseudo-3D",
+      "8 Pistas + Infinito",
+      "4 Carros & Garagem",
+      "Tabela de Tempos",
+      "Gamepad / Teclado"
+    ],
+    "badge": "ARCADE 3D",
+    "icon": "🏎️",
+    "accent": "#f43f5e",
+    "gradient": "linear-gradient(135deg, #2e1065 0%, #9d174d 50%, #f43f5e 100%)",
+    "controls": "WASD / Setas, Espaço (Turbo), ESC/P",
+    "featured": false
+  },
+  {
+    "id": "blindado-de-ferro",
+    "title": "Blindado de Ferro",
+    "subtitle": "Combate de Tanques 2.5D • Arenas Destrutíveis",
+    "description": "Comanda um tanque pesado em arenas destrutíveis no deserto, cidade e neve. Destrói torres, blindados e comboios inimigos em 8 missões + Modo Infinito e evolui canhão, blindagem e motor na garagem.",
+    "genre": "Ação Tática",
+    "tags": [
+      "Tanques 2.5D",
+      "8 Missões + Infinito",
+      "3 Biomas Destrutíveis",
+      "Garagem & Skins",
+      "Gamepad / Rato / Teclado"
+    ],
+    "badge": "TANQUES",
+    "icon": "🪖",
+    "accent": "#f59e0b",
+    "gradient": "linear-gradient(135deg, #292524 0%, #92400e 50%, #d97706 100%)",
+    "controls": "WASD + Rato/Espaço, Shift (Turbo), ESC/P",
+    "featured": false
+  },
+  {
+    "id": "furia-naval",
+    "title": "Fúria Naval",
+    "subtitle": "Batalha de Navios de Guerra • Oceano Tático",
+    "description": "Pilota um contratorpedeiro em alto-mar, dispara salvas de canhões principais, lança torpedos contra submarinos detetados por sonar e abate bombardeiros com artilharia antiaérea em 8 operações + Modo Infinito.",
+    "genre": "Ação Tática",
+    "tags": [
+      "Combate Naval",
+      "8 Operações + Infinito",
+      "Torpedos & Sonar",
+      "Antiaérea & Estaleiro",
+      "Gamepad / Rato / Teclado"
+    ],
+    "badge": "NAVAL",
+    "icon": "🚢",
+    "accent": "#0ea5e9",
+    "gradient": "linear-gradient(135deg, #082f49 0%, #0e7490 50%, #0284c7 100%)",
+    "controls": "WASD, Clique/Espaço (Canhão), E (Torpedo), Q (AA)",
+    "featured": false
+  },
+  {
+    "id": "orbita-zero",
+    "title": "Órbita Zero",
+    "subtitle": "Sobrevivência Espacial • Roguelike 360°",
+    "description": "Pilota uma nave 360° num campo de asteroides contra ondas infinitas, escolhe 1 entre 3 upgrades a cada nível e enfrenta chefes espaciais gigantes em 8 setores + Modo Infinito.",
+    "genre": "Roguelike",
+    "tags": [
+      "Sobrevivência 360°",
+      "Upgrades Roguelike",
+      "Chefes Gigantes",
+      "8 Setores + Infinito",
+      "Gamepad / Teclado"
+    ],
+    "badge": "ROGUELIKE",
+    "icon": "🚀",
+    "accent": "#a855f7",
+    "gradient": "linear-gradient(135deg, #0f0728 0%, #581c87 50%, #7c3aed 100%)",
+    "controls": "WASD / Setas, Espaço (Dash), 1-3 (Upgrades)",
+    "featured": false
+  },
+  {
+    "id": "bunker-47",
+    "title": "Bunker 47",
+    "subtitle": "Tiro Top-Down de Sobrevivência • Lanterna Dinâmica",
+    "description": "Defende a base com lanterna dinâmica, munição limitada, barricadas reparáveis e 4 armas desbloqueáveis contra hordas noturnas em 8 noites de terror tático + Modo Infinito.",
+    "genre": "Sobrevivência",
+    "tags": [
+      "Top-Down Shooter",
+      "Lanterna Dinâmica",
+      "Barricadas Reparáveis",
+      "8 Noites + Infinito",
+      "Gamepad / Rato / Teclado"
+    ],
+    "badge": "SURVIVAL",
+    "icon": "🧟",
+    "accent": "#10b981",
+    "gradient": "linear-gradient(135deg, #022c22 0%, #065f46 50%, #047857 100%)",
+    "controls": "WASD + Rato, R (Recarregar), E (Reparar), 1-4",
+    "featured": false
+  },
+  {
+    "id": "falcao-resgate",
+    "title": "Falcão Resgate",
+    "subtitle": "Helicóptero Tático • Missões de Extração",
+    "description": "Resgata civis e soldados sob fogo antiaéreo com física realista de inclinação, guincho de extração, flares antimíssil e regresso seguro à base em 8 missões + Modo Infinito.",
+    "genre": "Combate Aéreo",
+    "tags": [
+      "Física de Voo",
+      "Guincho de Resgate",
+      "8 Missões + Infinito",
+      "Hangar & Pinturas",
+      "Gamepad / Teclado"
+    ],
+    "badge": "RESGATE",
+    "icon": "🚁",
+    "accent": "#f97316",
+    "gradient": "linear-gradient(135deg, #1c1917 0%, #9a3412 50%, #ea580c 100%)",
+    "controls": "WASD / Setas, E (Guincho), Espaço (Canhão), Q (Flares)",
+    "featured": false
+  },
+  {
+    "id": "futebol-relampago",
+    "title": "Futebol Relâmpago",
+    "subtitle": "Desporto Arcade 2v2 / 3v3 • Torneio de Seleções",
+    "description": "Partidas rápidas de 2 minutos com super-remates elétricos, torneio com 8 seleções (incluindo Moçambique 🇲🇿), modo 2 jogadores no mesmo teclado e Modo Infinito.",
+    "genre": "Desporto",
+    "tags": [
+      "2v2 / 3v3 Arcade",
+      "Moçambique 🇲🇿",
+      "Modo 2 Jogadores",
+      "Super-Remates",
+      "Gamepad / Teclado"
+    ],
+    "badge": "2 JOGADORES",
+    "icon": "⚽",
+    "accent": "#22c55e",
+    "gradient": "linear-gradient(135deg, #052e16 0%, #15803d 50%, #16a34a 100%)",
+    "controls": "P1: WASD+Espaço+Shift | P2: Setas+Enter+RShift",
+    "featured": false
+  },
+  {
+    "id": "muralha-de-fogo",
+    "title": "Muralha de Fogo",
+    "subtitle": "Tower Defense Tático • 4 Torres & 8 Mapas",
+    "description": "Constrói e evolui torres Laser, Canhão, Gelo e Mísseis em 8 mapas com caminhos distintos para travar invasões mecanizadas e chefes blindados + Modo Infinito.",
+    "genre": "Estratégia",
+    "tags": [
+      "Tower Defense",
+      "8 Mapas + Infinito",
+      "4 Torres Evoluíveis",
+      "Laboratório & Temas",
+      "Rato / Gamepad / Teclado"
+    ],
+    "badge": "ESTRATÉGIA",
+    "icon": "🏰",
+    "accent": "#ef4444",
+    "gradient": "linear-gradient(135deg, #2a0a0a 0%, #991b1b 50%, #dc2626 100%)",
+    "controls": "Rato ou WASD/Setas, 1-4 (Torres), Espaço (Onda)",
+    "featured": false
+  },
+  {
+    "id": "neo-brick",
+    "title": "Neo-Brick Cyber",
+    "subtitle": "Arcade Néon • Multibola, Power-Ups & Chefes",
+    "description": "Quebra-blocos cyberpunk com física precisa, multibola, raquete laser, blocos explosivos, chefes néon e power-ups em 8 setores + Modo Infinito.",
+    "genre": "Arcade",
+    "tags": [
+      "Arcade Néon",
+      "Multibola & Laser",
+      "Chefes Cyber",
+      "8 Setores + Infinito",
+      "Rato / Gamepad / Teclado"
+    ],
+    "badge": "NÉON",
+    "icon": "🧱",
+    "accent": "#06b6d4",
+    "gradient": "linear-gradient(135deg, #083344 0%, #0e7490 50%, #22d3ee 100%)",
+    "controls": "Rato / A-D / Setas, Espaço (Lançar / Laser)",
+    "featured": false
+  },
+  {
+    "id": "circuito-quantico",
+    "title": "Circuito Quântico",
+    "subtitle": "Puzzle Ótico • 40 Níveis de Lasers & Portais",
+    "description": "Quebra-cabeças minimalistas de ligar lasers, espelhos rotativos, divisores de feixe, filtros de cor e portais quânticos em 40 níveis crescentes + Modo Infinito, com medalhas por mínimo de movimentos.",
+    "genre": "Puzzle",
+    "tags": [
+      "40 Níveis + Infinito",
+      "Lasers & Portais",
+      "Medalhas de Movimentos",
+      "Dicas & Temas",
+      "Rato / Gamepad / Teclado"
+    ],
+    "badge": "40 NÍVEIS",
+    "icon": "🧩",
+    "accent": "#818cf8",
+    "gradient": "linear-gradient(135deg, #1e1b4b 0%, #3730a3 50%, #6366f1 100%)",
+    "controls": "Clique / WASD+Espaço (Rodar), R (Reset), H (Dica)",
+    "featured": false
+  },
+  {
+    "id": "turbo-drift-gp",
+    "title": "Turbo Drift GP",
+    "subtitle": "Corrida arcade de alta velocidade",
+    "description": "Corre a alta velocidade por pistas infinitas, desvia-te do trânsito, apanha moedas e nitro, e bate os teus recordes. Inclui 3 dificuldades, modo campanha com 10 níveis, modo infinito, loja de upgrades, medalhas e áudio procedural.",
+    "genre": "Corrida / Arcade",
+    "tags": [
+      "corrida",
+      "arcade",
+      "carros",
+      "velocidade",
+      "upgrades",
+      "infinito"
+    ],
+    "badge": "NOVO",
+    "icon": "🏎️",
+    "accent": "#f97316",
+    "gradient": "linear-gradient(135deg, #1c1917 0%, #7c2d12 50%, #ea580c 100%)",
+    "controls": "WASD/Setas para conduzir, ESPAÇO para nitro, ESC/P para pausa, Rato e Gamepad suportados",
+    "featured": false
+  },
+  {
+    "id": "turbo-rush",
+    "title": "TURBO RUSH",
+    "subtitle": "Jogo Web HTML5",
+    "description": "Adicionado ao catálogo pelo painel do servidor.",
+    "genre": "Arcade",
+    "tags": [
+      "HTML5",
+      "Gamepad"
+    ],
+    "badge": "NOVO",
+    "icon": "🕹️",
+    "accent": "#38bdf8",
+    "gradient": "linear-gradient(135deg, #082f49 0%, #0369a1 45%, #1d4ed8 100%)",
+    "controls": "Joystick / Teclado",
+    "featured": false
+  }
+]
