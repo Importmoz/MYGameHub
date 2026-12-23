@@ -729,6 +729,30 @@
       flex-direction: column;
     }
     .player-overlay.open { display: flex; }
+    .player-overlay:fullscreen .player-bar,
+    .player-overlay:-webkit-full-screen .player-bar {
+      display: none;
+    }
+    .player-fs-prompt {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 118;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(8, 47, 73, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+    }
+    .player-fs-prompt.show { display: inline-flex; }
     .player-bar {
       height: 46px;
       background: rgba(4, 7, 17, 0.96);
@@ -1292,9 +1316,9 @@
       <div class="player-chord-hint">
         <span>Comando: segure</span>
         <span class="keycap">SELECT</span>
-        <span>p/ sair •</span>
-        <span class="keycap">L1</span>+<span class="keycap">R1</span>+<span class="keycap">START</span>
         <span>ou</span>
+        <span class="keycap">L1</span>+<span class="keycap">R1</span>
+        <span>p/ sair •</span>
         <span class="keycap">SELECT</span>+<span class="keycap">START</span>
         <span>= Menu</span>
       </div>
@@ -1306,6 +1330,7 @@
       </div>
     </div>
     <iframe id="player-frame" class="player-frame" allow="fullscreen; gamepad; autoplay"></iframe>
+    <button id="player-fs-prompt" class="player-fs-prompt" type="button">⛶ Clica ou prime qualquer tecla para Ecrã Inteiro</button>
     <div id="player-exit-hud" class="player-exit-hud">
       <div class="hud-font" style="font-size:12px;font-weight:800;color:#e0f2fe;">A SAIR PARA A VITRINE...</div>
       <div class="player-exit-bar"><div id="player-exit-fill" class="player-exit-fill"></div></div>
@@ -2059,6 +2084,7 @@
       document.getElementById('qm-game-icon').textContent = state.activeGame.icon || '🎮';
       document.getElementById('qm-game-title').textContent = state.activeGame.title || 'Menu Rápido';
       document.getElementById('player-quick-menu').classList.add('open');
+      try { window.focus(); } catch {}
       playUiSound('confirm');
       focusQuickMenuItem(0);
     }
@@ -2108,6 +2134,39 @@
       }
     }
 
+    function requestPlayerFullscreen() {
+      const overlay = document.getElementById('player-overlay');
+      const promptEl = document.getElementById('player-fs-prompt');
+      if (!overlay || !state.activeGame) return;
+      if (document.fullscreenElement) {
+        if (promptEl) promptEl.classList.remove('show');
+        return;
+      }
+      const req = overlay.requestFullscreen || overlay.webkitRequestFullscreen;
+      if (!req) return;
+      try {
+        const p = req.call(overlay);
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (promptEl) promptEl.classList.remove('show');
+          }).catch(() => {
+            // Browser blocked fullscreen (e.g., triggered via Gamepad without mouse/key gesture)
+            if (promptEl && state.activeGame) promptEl.classList.add('show');
+          });
+        }
+      } catch {
+        if (promptEl && state.activeGame) promptEl.classList.add('show');
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const promptEl = document.getElementById('player-fs-prompt');
+      if (!promptEl) return;
+      if (document.fullscreenElement || !state.activeGame) {
+        promptEl.classList.remove('show');
+      }
+    });
+
     // Launch Game in Fullscreen Overlay
     async function launchGame(game) {
       if (!cloud.user) { openAuthModal(true); showToast('Inicia sessão ou cria uma conta para jogar.'); return; }
@@ -2124,9 +2183,33 @@
       document.getElementById('player-icon').textContent = game.icon || '🎮';
       document.getElementById('player-title').textContent = game.title;
       document.getElementById('btn-popout-game').href = game.playUrl;
+      const overlay = document.getElementById('player-overlay');
       const frame = document.getElementById('player-frame');
+      overlay.classList.add('open');
+
+      // Always request fullscreen immediately (must be synchronous before any await!)
+      requestPlayerFullscreen();
+
+      frame.onload = () => {
+        try {
+          const fw = frame.contentWindow;
+          const fd = frame.contentDocument;
+          if (fw && fd) {
+            // If fullscreen was blocked on gamepad launch, auto-enter on first click/key inside game
+            const tryFsOnce = () => {
+              if (state.activeGame && !document.fullscreenElement) requestPlayerFullscreen();
+            };
+            fd.addEventListener('pointerdown', tryFsOnce, { once: true, capture: true });
+            fd.addEventListener('keydown', (ev) => {
+              if (ev.key === 'F11') { ev.preventDefault(); requestPlayerFullscreen(); }
+              else if (ev.shiftKey && ev.key === 'Escape') { ev.preventDefault(); openQuickMenu(); }
+              else if (!document.fullscreenElement) tryFsOnce();
+            }, { capture: true });
+          }
+        } catch {}
+        try { frame.focus(); } catch {}
+      };
       frame.src = game.entryUrl;
-      document.getElementById('player-overlay').classList.add('open');
 
       try {
         await fetch(`/api/games/${encodeURIComponent(game.id)}/play`, { method: 'POST' });
@@ -2143,6 +2226,7 @@
       state.quickMenuOpen = false;
       document.getElementById('player-quick-menu').classList.remove('open');
       document.getElementById('player-exit-hud').classList.remove('show');
+      document.getElementById('player-fs-prompt').classList.remove('show');
       playUiSound('back');
       clearInterval(state.autoSyncTimer);
       state.autoSyncTimer = null;
@@ -2524,19 +2608,30 @@
     });
 
     function readAllGamepads() {
-      const list = [];
-      try {
-        const p = navigator.getGamepads ? navigator.getGamepads() : [];
-        for (const g of p) if (g && g.connected) list.push(g);
-      } catch {}
-      if (!list.length && state.activeGame) {
+      // In Chromium, when the game iframe has focus, window.navigator.getGamepads()
+      // can return a stale/frozen snapshot while iframe.contentWindow.navigator.getGamepads()
+      // has live timestamps & button states. Always read BOTH and keep the freshest per index!
+      const byIndex = new Map();
+      const collect = (win) => {
         try {
-          const fw = document.getElementById('player-frame')?.contentWindow;
-          const fp = fw && fw.navigator && fw.navigator.getGamepads ? fw.navigator.getGamepads() : [];
-          for (const g of fp) if (g && g.connected) list.push(g);
+          const pads = win && win.navigator && win.navigator.getGamepads ? win.navigator.getGamepads() : [];
+          for (const g of pads) {
+            if (!g || !g.connected) continue;
+            const prev = byIndex.get(g.index);
+            const gActive = (g.buttons && g.buttons.some((bt) => bt && (bt.pressed || bt.value > 0.5)));
+            const prevActive = prev && (prev.buttons && prev.buttons.some((bt) => bt && (bt.pressed || bt.value > 0.5)));
+            if (!prev || (g.timestamp || 0) > (prev.timestamp || 0) || (gActive && !prevActive)) {
+              byIndex.set(g.index, g);
+            }
+          }
         } catch {}
+      };
+      if (state.activeGame) {
+        const fw = document.getElementById('player-frame')?.contentWindow;
+        if (fw) collect(fw);
       }
-      return list;
+      collect(window);
+      return Array.from(byIndex.values());
     }
 
     function getActivePad() {
@@ -2593,8 +2688,8 @@
             return;
           }
 
-          // 2) Instant Quick Menu trigger: SELECT+START or L1+R1+START or Guide/PS (16)
-          const quickCombo = (pressed(8) && pressed(9)) || (pressed(4) && pressed(5) && pressed(9)) || justPressed(16);
+          // 2) Instant Quick Menu trigger: SELECT+START, L1+R1+START, L3+R3, or Guide/PS (16)
+          const quickCombo = (pressed(8) && pressed(9)) || (pressed(4) && pressed(5) && pressed(9)) || (pressed(10) && pressed(11)) || pressed(16);
           if (quickCombo && !gpPrevButtons.get('__qm')) {
             gpPrevButtons.set('__qm', true);
             exitChordStart = 0;
@@ -2605,16 +2700,16 @@
           }
           if (!quickCombo) gpPrevButtons.set('__qm', false);
 
-          // 3) Hold SELECT/SHARE (8) for 650ms -> visual progress bar -> Exit directly to Showcase
-          const holdExit = pressed(8) && !pressed(9);
+          // 3) Hold SELECT/SHARE (8) OR L1+R1 (4+5) for 600ms -> visual progress bar -> Exit directly to Showcase
+          const holdExit = (pressed(8) && !pressed(9)) || (pressed(4) && pressed(5) && !pressed(9));
           const exitHud = document.getElementById('player-exit-hud');
           const exitFill = document.getElementById('player-exit-fill');
           if (holdExit) {
             if (!exitChordStart) exitChordStart = ts;
-            const pct = Math.min(100, Math.round(((ts - exitChordStart) / 650) * 100));
+            const pct = Math.min(100, Math.round(((ts - exitChordStart) / 600) * 100));
             exitHud.classList.add('show');
             exitFill.style.width = `${pct}%`;
-            if (ts - exitChordStart >= 650) {
+            if (ts - exitChordStart >= 600) {
               exitChordStart = 0;
               exitHud.classList.remove('show');
               exitFill.style.width = '0%';
@@ -2768,6 +2863,7 @@
 
     // Player controls & Quick Menu bindings
     document.getElementById('btn-close-player').addEventListener('click', closePlayer);
+    document.getElementById('player-fs-prompt').addEventListener('click', requestPlayerFullscreen);
     document.getElementById('btn-quick-menu').addEventListener('click', openQuickMenu);
     document.getElementById('qm-resume').addEventListener('click', closeQuickMenu);
     document.getElementById('qm-exit').addEventListener('click', closePlayer);
